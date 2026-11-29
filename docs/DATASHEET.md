@@ -4,7 +4,7 @@ Following the structure of *Datasheets for Datasets* (Gebru et al., 2021). Count
 
 ## Motivation
 
-**Purpose.** To measure and improve how well language models turn requests written the way Indian users type (romanized code-mixed Hinglish, Devanagari Hindi, Indian English) into structured tool calls. Existing tool-calling benchmarks are English-first. The Hindi variants that exist (BFCL-Hi, MLCL) translate English queries into formal Hindi, which is not how most users write.
+**Purpose.** To measure and improve how well language models turn requests written the way Indian users type (romanized code-mixed Hinglish, Devanagari Hindi, Indian English) into structured tool calls. Existing tool-calling benchmarks are English-first. The Hindi variants that exist (BFCL-Hi, MLCL) translate English queries into formal Hindi, which is not how most users write. Hinglish-FC (2026), the closest related set, keeps date and time arguments as the user's exact words and has little Devanagari. This dataset tests resolving spoken dates, times and amounts to exact values, across Roman, Devanagari and English script.
 
 **Creators.** Rehan Chouhan (IIT Roorkee), as an independent project. No external funding.
 
