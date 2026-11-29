@@ -42,6 +42,8 @@ to the user's current location.
 5. Write titles, notes and labels in English (translate them if needed). Write names of \
 people and dishes in Latin script, even if the user wrote in Devanagari. Use standard \
 city names.
+6. If a parameter's description says how to fill it (for example, copy the user's exact \
+words), follow it instead of rules 2-5. Use only the tools listed above.
 
 Now: {now} ({weekday}). User's city: {city}.
 """
@@ -93,13 +95,18 @@ def tools_block(style: str = "compact") -> str:
     return "\n".join(compact_signature(s) for s in schemas)
 
 
-def render_system(ctx: Context) -> str:
+def render_system(ctx: Context, schemas: list[dict] | None = None) -> str:
     """The per-request context goes last, so everything before it (instructions and
     tools, ~95% of the prompt) is identical across requests. Inference servers such as
     llama.cpp and vLLM then reuse its KV cache instead of recomputing it, which is the
-    main latency cost for a small model on CPU."""
+    main latency cost for a small model on CPU.
+
+    ``schemas`` replaces the default 17 tools, e.g. a shuffled subset during training
+    or another benchmark's tools. Each schema is ``{"name", "description", "parameters"}``.
+    """
+    tools = tools_block() if schemas is None else "\n".join(compact_signature(s) for s in schemas)
     return SYSTEM_TEMPLATE.format(
-        now=ctx.now, weekday=WEEKDAYS[ctx.dt.weekday()], city=ctx.city, tools=tools_block()
+        now=ctx.now, weekday=WEEKDAYS[ctx.dt.weekday()], city=ctx.city, tools=tools
     )
 
 
@@ -107,9 +114,9 @@ def system_prompt(example: Example) -> str:
     return render_system(example.context)
 
 
-def agent_messages(example: Example) -> list[dict[str, str]]:
+def agent_messages(example: Example, schemas: list[dict] | None = None) -> list[dict[str, str]]:
     """Chat messages for a model: system prompt, then the conversation so far."""
-    msgs = [{"role": "system", "content": system_prompt(example)}]
+    msgs = [{"role": "system", "content": render_system(example.context, schemas)}]
     msgs += [m.model_dump() for m in example.messages]
     return msgs
 

@@ -14,6 +14,7 @@ import random
 
 from .prompting import agent_messages, render_target
 from .schema import Example
+from .tools import TOOLS
 
 CLARIFY_QUESTIONS: dict[str, dict[str, str]] = {
     "amount": {"roman": "Kitne paise?", "devanagari": "कितने पैसे?",
@@ -67,7 +68,23 @@ def target_message(ex: Example, rng: random.Random) -> str | None:
     return None
 
 
-def to_sft(ex: Example, rng: random.Random) -> dict:
+def tool_subset(ex: Example, rng: random.Random, p_full: float = 0.35) -> list[dict] | None:
+    """Tools to show for one training example: sometimes all 17 in the usual order (as at
+    inference), otherwise the needed tools plus random others, shuffled. The model then
+    has to read the tool list instead of memorising it, which is what lets it handle
+    other tool sets. Returns None for "all tools, default order"."""
+    if rng.random() < p_full:
+        return None
+    needed = {c.name for c in ex.expected.tool_calls} | set(ex.meta.get("tools", []))
+    others = [n for n in TOOLS if n not in needed]
+    k = rng.randint(max(3 - len(needed), 0), len(others))
+    names = sorted(needed) + rng.sample(others, k)
+    rng.shuffle(names)
+    return [TOOLS[n].json_schema() for n in names]
+
+
+def to_sft(ex: Example, rng: random.Random, vary_tools: bool = False) -> dict:
     target = render_target(ex.expected, target_message(ex, rng))
-    return {"id": ex.id, "messages": agent_messages(ex) + [{"role": "assistant",
-                                                           "content": target}]}
+    schemas = tool_subset(ex, rng) if vary_tools else None
+    return {"id": ex.id, "messages": agent_messages(ex, schemas) + [{"role": "assistant",
+                                                                    "content": target}]}

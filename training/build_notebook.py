@@ -23,8 +23,9 @@ md("""
 1. *Add Input* → your uploaded `hinglish-toolbench-bundle` dataset (made by `scripts/make_kaggle_bundle.sh`).
 2. Optional: *Add-ons → Secrets* → add `HF_TOKEN` (a Hugging Face **write** token). The last step then uploads
    the adapters and the quantized model to the Hub, so nothing large has to be downloaded.
-3. *Run All*. For each model: zero-shot predictions, LoRA fine-tuning, predictions with the adapter.
-   Then the 1.7B model is merged and exported to GGUF (Q4_K_M and Q8_0) for CPU inference.
+3. *Save Version → Save & Run All (Commit)*: it runs in the background, so the browser can be closed.
+   For each model: zero-shot predictions, LoRA fine-tuning, then predictions on the test set, its noisy
+   copy and the Hinglish-FC external test. Then the 1.7B model is merged and exported to GGUF.
 4. Download `results.zip` (predictions, adapters, training summaries) and score locally with `htb eval`.
 """)
 
@@ -64,26 +65,68 @@ def count_lines(path):
 
 sys.path.insert(0, BUNDLE)
 print('bundle:', BUNDLE, '| data:', DATA)
-for split in ['train', 'dev', 'test']:
+TESTS = [t for t in ['test', 'test_noisy', 'hfc_test'] if os.path.exists(f'{DATA}/{t}.jsonl')]
+for split in ['train', 'dev', 'test', 'test_noisy', 'hfc_test']:
     path = f'{DATA}/{split}.jsonl'
     print(split, count_lines(path) if os.path.exists(path) else 'missing')
 """)
 
-md("## 1. Zero-shot, fine-tuning and predictions for each model")
+md("""
+## 1. Zero-shot, fine-tuning and predictions for each model
+
+With two GPUs (T4 x2) the two models run at the same time, one per GPU; with one GPU they
+run one after the other. Each model's log is written to `/kaggle/working/<model>.log`.
+""")
 code("""
-for model in MODELS:
-    run_dir = f'{WORK}/{slug(model)}-lora'
+import time
+
+import torch
+
+
+def read_log(model):
+    with open(f'{WORK}/{slug(model)}.log') as fh:
+        return fh.read()
+
+
+def pipeline(model):
+    s, run_dir = slug(model), f'{WORK}/{slug(model)}-lora'
+    steps = []
     if ZERO_SHOT:
-        run(f'python {BUNDLE}/predict.py --model {model} --data {DATA}/test.jsonl '
-            f'--out {WORK}/preds/{slug(model)}-zeroshot.jsonl --batch-size 8')
-    run(f'python {BUNDLE}/finetune.py --model {model} --train {DATA}/train.jsonl --dev {DATA}/dev.jsonl '
-        f'--out {run_dir} --epochs 2 --lr 2e-4 --lora-r 16 --batch-size 4 --grad-accum 4')
-    run(f'python {BUNDLE}/predict.py --model {model} --adapter {run_dir}/adapter '
-        f'--data {DATA}/test.jsonl --out {WORK}/preds/{slug(model)}-lora.jsonl --batch-size 8')
+        steps += [f'python {BUNDLE}/predict.py --model {model} --data {DATA}/{t}.jsonl '
+                  f'--out {WORK}/preds/{s}-zeroshot-{t}.jsonl --batch-size 8'
+                  for t in TESTS if t != 'test_noisy']
+    steps.append(f'python {BUNDLE}/finetune.py --model {model} --train {DATA}/train.jsonl '
+                 f'--dev {DATA}/dev.jsonl --out {run_dir} --epochs 2 --lr 2e-4 --lora-r 16 '
+                 f'--batch-size 4 --grad-accum 4')
+    steps += [f'python {BUNDLE}/predict.py --model {model} --adapter {run_dir}/adapter '
+              f'--data {DATA}/{t}.jsonl --out {WORK}/preds/{s}-lora-{t}.jsonl --batch-size 8'
+              for t in TESTS]
+    return ' && '.join(steps)
+
+os.makedirs(f'{WORK}/preds', exist_ok=True)
+n_gpu = torch.cuda.device_count()
+print('GPUs:', n_gpu)
+if n_gpu >= 2:
+    procs = {m: subprocess.Popen(f'CUDA_VISIBLE_DEVICES={i} bash -c "{pipeline(m)}" '
+                                 f'> {WORK}/{slug(m)}.log 2>&1', shell=True)
+             for i, m in enumerate(MODELS[:2])}
+    while any(p.poll() is None for p in procs.values()):
+        time.sleep(120)
+        for m in procs:
+            tail = read_log(m).strip().splitlines()[-1:] or ['']
+            print(f'[{slug(m)}]', tail[0][-160:], flush=True)
+    for m, p in procs.items():
+        if p.returncode != 0:
+            print(read_log(m)[-3000:])
+            raise RuntimeError(f'{m} failed; see {WORK}/{slug(m)}.log')
+else:
+    for m in MODELS:
+        run(f'bash -c "{pipeline(m)}"')
+print('done:', sorted(os.listdir(f'{WORK}/preds')))
 """)
 
 code("""
-run(f'cd {WORK} && zip -qr results.zip preds *-lora/adapter *-lora/train_summary.json && ls -lh results.zip')
+run(f'cd {WORK} && zip -qr results.zip preds *-lora/adapter *-lora/train_summary.json *.log && ls -lh results.zip')
 """)
 
 md("## 2. Merge the 1.7B adapter and export GGUF for CPU inference (llama.cpp)")

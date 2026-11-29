@@ -72,6 +72,15 @@ flowchart LR
 
 Coverage needs more than variety: a uniform spread of dates over a month makes *kal* and *parso* rare, even though they are the most common forms and the most ambiguous. So the sampler weights dates toward the near term (55% within two days) and amounts toward their spoken forms. Measured on the phrasing hints, this gives 4.5× more *kal* and 6× more *parso* than uniform sampling.
 
+**Outside data, all free.** Training also mixes in two outside datasets, kept to under half of the mix:
+
+- human-written Hinglish requests from the **train** split of [Hinglish-TOP](https://github.com/google-research-datasets/Hinglish-TOP-Dataset) (Apache-2.0), converted to tool calls whose arguments are the user's exact words, with the tool definitions published by Hinglish-FC;
+- English examples from [xLAM function-calling-60k](https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k) (CC-BY-4.0), which use thousands of different tools.
+
+Each training example shows a shuffled subset of tools, so the model learns to read the tool list instead of memorising one. A prompt rule tells it to follow a parameter's own description (such as "copy the user's exact words") over the defaults. Training also adds chat-style spelling noise (*nahi → nhi*, *please → plz*) to part of the data. The noise never touches numbers, names, dates, times or amounts (`htb noisify`), so labels stay valid.
+
+**External test.** The [Hinglish-FC](https://huggingface.co/datasets/MukulVashistha/hinglish-fc-test) test set is scored in its own conventions (`htb eval-external`). Its 300 human-written turns come from the Hinglish-TOP **test** split, which is never trained on. Our converter reproduces 278 of its 279 published tool-call labels exactly.
+
 ## Evaluation
 
 The headline metric is **task accuracy**: an example counts as solved only if the action is right and, for calls, the set of calls matches exactly. Order doesn't matter, and arguments equal to their defaults are ignored. Diagnostics break failures down further:
@@ -260,3 +269,5 @@ tests/            unit and pipeline tests
 ## License
 
 Code is MIT-licensed. The dataset will be released under CC BY 4.0.
+
+Outside data: Hinglish-TOP (Agarwal et al., 2023; Google Research, Apache-2.0), xLAM function-calling-60k (Liu et al., 2024; Salesforce, CC-BY-4.0) and Hinglish-FC (Vashistha, 2026; Apache-2.0 / CC-BY-4.0).

@@ -176,6 +176,25 @@ def cmd_compare(args: argparse.Namespace) -> None:
     print("\n".join(lines))
 
 
+def cmd_eval_external(args: argparse.Namespace) -> None:
+    from .external import score_external
+
+    rows = list(read_jsonl(args.data))
+    outputs = {}
+    for spec in args.predictions:
+        name, _, path = spec.rpartition("=") if "=" in spec else (Path(spec).stem, "", spec)
+        outputs[name] = {r["id"]: r["output"] for r in read_jsonl(path)}
+    keys = ["n", "turn_correct", "action_accuracy", "tool_selection", "clarify", "no_tool"]
+    print("| model | source | " + " | ".join(keys) + " |")
+    print("|" + "---|" * (len(keys) + 2))
+    for name, out in outputs.items():
+        report = score_external(rows, out)
+        for group in sorted(report, key=lambda g: (g != "all", g)):
+            cells = [f"{100 * v:.1f}" if isinstance(v, float) else str(v) for v in
+                     (report[group][k] for k in keys)]
+            print(f"| {name} | {group} | " + " | ".join(cells) + " |")
+
+
 def cmd_noisify(args: argparse.Namespace) -> None:
     from .gen.noise import noisify
 
@@ -183,13 +202,13 @@ def cmd_noisify(args: argparse.Namespace) -> None:
     out, noisy = [], 0
     for ex in _load_examples(args.examples):
         copy = noisify(ex, rng) if rng.random() < args.frac else None
-        if args.keep_original:
-            out.append(ex)
-            if copy is not None:
-                out.append(copy.model_copy(update={"id": f"{ex.id}~n"}))
-        else:
-            out.append(copy or ex)
         noisy += copy is not None
+        if args.mode == "replace":        # every example, noisy where possible
+            out.append(copy or ex)
+        elif copy is not None and args.mode == "copies":   # extra training rows
+            out.append(copy.model_copy(update={"id": f"{ex.id}~n"}))
+        elif copy is not None:           # "changed": noisy test rows, same ids
+            out.append(copy)
     n = write_jsonl(args.out, (e.model_dump() for e in out))
     print(f"wrote {n} examples ({noisy} noisy) to {args.out}")
 
@@ -198,7 +217,7 @@ def cmd_export_sft(args: argparse.Namespace) -> None:
     from .sft import to_sft
 
     rng = random.Random(args.seed)
-    rows = [to_sft(ex, rng) for ex in _load_examples(args.examples)]
+    rows = [to_sft(ex, rng, vary_tools=args.vary_tools) for ex in _load_examples(args.examples)]
     n = write_jsonl(args.out, rows)
     print(f"wrote {n} chat examples to {args.out}")
 
@@ -362,17 +381,26 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--auto", nargs="*", help="examples accepted without review (from review --audit-frac)")
     p.set_defaults(fn=cmd_apply_review)
 
+    p = sub.add_parser("eval-external", help="score predictions on an external test (Hinglish-FC)")
+    p.add_argument("--data", required=True, help="converted test, e.g. data/external/hfc_test.jsonl")
+    p.add_argument("--predictions", nargs="+", required=True, metavar="[NAME=]PATH")
+    p.set_defaults(fn=cmd_eval_external)
+
     p = sub.add_parser("noisify", help="add chat-style spelling noise (labels stay valid)")
     p.add_argument("--examples", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--frac", type=float, default=1.0, help="share of examples to make noisy")
-    p.add_argument("--keep-original", action="store_true", help="output originals plus noisy copies")
+    p.add_argument("--mode", choices=["replace", "copies", "changed"], default="replace",
+                   help="replace: all examples, noisy where possible; copies: only noisy copies "
+                        "with new ids (augmentation); changed: only noisy rows, same ids (robustness test)")
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(fn=cmd_noisify)
 
     p = sub.add_parser("export-sft", help="render examples as chat data for fine-tuning")
     p.add_argument("--examples", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--vary-tools", action="store_true",
+                   help="show a shuffled subset of tools per example (training only)")
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(fn=cmd_export_sft)
 
