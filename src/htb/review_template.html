@@ -126,6 +126,7 @@ function render() {
     <div class="actions">
       <button id="prev">&larr; Prev</button><button id="next">Next &rarr;</button>
     </div>`;
+  const box = $("#label"); box.style.height = (box.scrollHeight + 4) + "px";
   $("#accept").onclick = () => decide("accept");
   $("#reject").onclick = () => decide("reject");
   $("#prev").onclick = () => go(-1);
@@ -162,7 +163,7 @@ $("#export").onclick = () => {
   const blob = new Blob([JSON.stringify(decisions, null, 1)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "review_decisions.json";
+  a.download = "review_decisions_" + DATA.length + "_" + (DATA[0] && DATA[0].id) + ".json";
   a.click();
 };
 
