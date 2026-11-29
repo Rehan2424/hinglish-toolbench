@@ -105,6 +105,10 @@ import time
 
 import torch
 
+# Qwen's 152K-token vocabulary makes the logits large: one example per step (with
+# gradient accumulation) and expandable segments keep a T4's 15 GB enough.
+os.environ['PYTORCH_CUDA_ALLOC_CONF'] = 'expandable_segments:True'
+
 
 def read_log(model):
     with open(f'{WORK}/{slug(model)}.log') as fh:
@@ -116,7 +120,7 @@ def pipeline(model):
     steps = []
     steps.append(f'python {BUNDLE}/finetune.py --model {model} --train {DATA}/train.jsonl '
                  f'--dev {DATA}/dev.jsonl --out {run_dir} --epochs 2 --lr 2e-4 --lora-r 16 '
-                 f'--batch-size 4 --grad-accum 4')
+                 f'--batch-size 1 --grad-accum 16')
     steps += [f'python {BUNDLE}/predict.py --model {model} --adapter {run_dir}/adapter '
               f'--data {DATA}/{t}.jsonl --out {WORK}/preds/{s}-lora-{t}.jsonl --batch-size 8'
               for t in TESTS]
