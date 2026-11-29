@@ -26,7 +26,7 @@ Following the structure of *Datasheets for Datasets* (Gebru et al., 2021). Count
 | --- | --- | --- |
 | train | † | automatic round-trip verification |
 | dev | † | automatic round-trip verification |
-| test | † | hand-verified by the author |
+| test | 703 | flagged examples plus a random 10% audit checked by hand [human-verified: pending] |
 
 The test set comes from a separate scenario seed. Messages that appear in the test set (after normalization) are removed from train and dev.
 
@@ -38,7 +38,7 @@ The test set comes from a separate scenario seed. Messages that appear in the te
 2. **Phrasing.** A teacher LLM writes the user's message(s) from the scenario and hints. Teachers: Gemini 3.5 Flash-Lite and Gemini 3.1 Flash-Lite (Google Gemini API, November 2026).
 3. **Lint.** Automatic checks for script (Devanagari share), leaked field names or ISO dates, and presence of ids. A message requested in Devanagari but written fully in Latin script is relabelled `roman`.
 4. **Round-trip verification.** A different model receives only the conversation and must produce the label. Verifiers are tried in order (Gemma 4 31B, then gpt-oss-120b and Qwen3.8-27B on Groq), and an instance is kept if any of them recovers the label exactly. Instances that no verifier recovers are rejected, but they are kept for analysis and some are offered for test-set review.
-5. **Human review (test only).** The author reviewed every test candidate in an offline tool (`htb review`), accepting it, rejecting it, or correcting the label.
+5. **Human review (test only) [human-verified: pending].** Examples the primary verifier did not confirm, plus a blind random 10% audit of those it did, were reviewed in an offline tool (`htb review`): accepted, rejected or relabelled. The rest of the test set was accepted on the primary verifier's confirmation; the audit measures that error rate [audit error rate: pending].
 
 ## Preprocessing
 
@@ -53,8 +53,8 @@ Normalized-text de-duplication within and across splits; removal of test overlap
 ## Known limitations
 
 - **Synthetic text.** Messages were written by an LLM following hints, not by real users. They cover the targeted phenomena reliably but are likely cleaner and more uniform than real chat input. There are no typos from speech-to-text, little slang beyond the hint inventory, and mostly Hindi-belt usage.
-- **Verifier selection bias.** Train, dev and test candidates passed a round-trip check by Gemma 4 31B, gpt-oss-120b or Qwen3.8-27B. These models therefore score optimistically on this data and are reported separately from other baselines. Test candidates that every verifier rejected were included in human review to reduce this bias.
-- **Single annotator.** The test set was verified by one person, so some label errors and some subjective decisions on ambiguous phrasings remain.
+- **Verifier selection bias.** Train, dev and test candidates passed a round-trip check by Gemma 4 31B, gpt-oss-120b or Qwen3.8-27B. These models therefore score optimistically on this data and are reported separately from other baselines. Test candidates that no verifier confirmed were always sent to human review to reduce this bias.
+- **Single annotator.** One person reviewed the test set [human-verified: pending], so some label errors and some subjective decisions on ambiguous phrasings remain. Examples outside the review and audit rely on verifier agreement.
 - **Time window.** Contexts fall between November 2026 and March 2027, and relative-date resolution follows the conventions stated in the system prompt.
 - **Exact-match scoring** of dates, amounts and enums is strict by design. Free-text fields use fuzzy matching with listed paraphrases, which can still under-credit valid wordings.
 

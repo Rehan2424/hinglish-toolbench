@@ -18,7 +18,7 @@ Large hosted models do this reasonably well, but they are expensive per request,
 
 This project has three parts:
 
-1. **A benchmark** for Hinglish tool calling: 17 tools across banking, travel, food, productivity and utilities; five task types; a human-verified test set.
+1. **A benchmark** for Hinglish tool calling: 17 tools across banking, travel, food, productivity and utilities; five task types; a test set of 703 examples [human-verified: pending].
 2. **A label-first synthetic data pipeline** that produces training data with correct-by-construction labels.
 3. **A distilled small model**, fine-tuned with LoRA and quantized for CPU inference, compared against hosted APIs on accuracy, latency and cost.
 
@@ -49,14 +49,14 @@ flowchart LR
     C --> D[Round-trip check:<br/>second model recovers<br/>the label blind]
     D -->|match| E[(train / dev)]
     D -->|mismatch| F[(rejects, for analysis)]
-    E --> G[Test candidates<br/>hand-verified]
+    E --> G[Test candidates<br/>flagged + 10% audit<br/>checked by hand]
 ```
 
 **Label first, text second.** Most synthetic tool-calling datasets ask an LLM to write a request and its label together, so label errors are baked in. Here the call is sampled in code from typed tool definitions, so every label is valid by construction. The teacher model only writes the user's message, following phrasing hints such as `Date: "parso"` or `Amount: "dedh hazaar"`.
 
 **Round-trip verification.** A different model that never sees the label must recover it from the message alone. If it can't, the message is ambiguous or unfaithful, and the example is dropped.
 
-**Accept if any verifier agrees.** A single verifier rejects not only bad messages but also good ones it simply misreads. In the pilot, a strong hosted model read *"shaam saade 4 baje"* as 16:00 and *"agle hafte Tuesday"* as the wrong date. Filtering on one verifier would quietly strip exactly the hard Hinglish cases the benchmark exists to test. So verifiers are tried in order, and an example is kept as soon as one recovers the label. Examples that every verifier rejects are kept, with all outputs attached, and over-sampled into the hand-checked test set.
+**Accept if any verifier agrees.** A single verifier rejects not only bad messages but also good ones it simply misreads. In the pilot, a strong hosted model read *"shaam saade 4 baje"* as 16:00 and *"agle hafte Tuesday"* as the wrong date. Filtering on one verifier would quietly strip exactly the hard Hinglish cases the benchmark exists to test. So verifiers are tried in order, and an example is kept as soon as one recovers the label. Examples that every verifier rejects are kept, with all outputs attached, and always sent to human review for the test set.
 
 **Hinglish coverage by design.** The sampler controls which surface forms appear, so the data reliably covers the hard cases:
 
@@ -110,7 +110,7 @@ Results are reported overall, by category, by script, and **by Hinglish phenomen
 
 - The messages are synthetic: an LLM wrote them from controlled hints. They cover the targeted Hinglish phenomena reliably, but are cleaner than real chat or speech-to-text input.
 - Every example passed a round-trip check by one of the verifier models (Gemma 4 31B, gpt-oss-120b, Qwen3.8-27B), so those models are flagged as optimistic in the results. Test candidates that all verifiers rejected were still hand-reviewed, which reduces this bias.
-- One annotator verified the test set.
+- One annotator reviewed the test set [human-verified: pending]. Examples the primary verifier confirmed and that fell outside the random audit rely on that verification; the audit measures its error rate [audit error rate: pending].
 
 More detail is in the [datasheet](docs/DATASHEET.md).
 
@@ -149,13 +149,13 @@ htb verify --examples data/generated.jsonl --out data/verified.jsonl \
 
 Every stage is resumable. Rerunning a command skips examples it has already processed, and a provider's daily quota stops a run cleanly. On free tiers, the data is built over several days.
 
-**Test set.** Candidates come from a separate scenario seed and are hand-checked in an offline review page (keyboard-driven: accept, reject, or edit the label):
+**Test set [human-verified: pending].** Candidates come from separate scenario seeds. Some candidates the primary verifier did not confirm: only a fallback agreed, no verifier agreed, or the script label was corrected. All of those are checked by hand, plus a blind random 10% audit of the ones it did confirm. Checking happens in an offline review page (keyboard-driven: accept, reject, or edit the label). The audit gives the error rate of the examples accepted without review [audit error rate: pending].
 
 ```bash
 htb review --examples data/test_pool*/verified.jsonl data/test_pool*/rejects_verify.jsonl \
-    --out data/review/test_review.html
-htb apply-review --candidates data/review/test_review.candidates.jsonl \
-    --decisions review_decisions.json --out data/test.jsonl
+    --out data/review/test_review.html --audit-frac 0.1
+htb apply-review --candidates data/review/test_review.candidates.jsonl --decisions review_decisions.json \
+    --auto data/review/test_review.auto.jsonl --reviewer human --out data/test.jsonl
 htb split --examples data/train_*/verified.jsonl --exclude data/test.jsonl --out-dir data/splits
 ```
 
@@ -259,7 +259,7 @@ tests/            unit and pipeline tests
 - [x] Test-set review tooling, splits, chat export
 - [x] LoRA training and inference pipeline (smoke-tested end to end)
 - [ ] Generate and verify the training set (in progress)
-- [ ] Hand-verify the test set; publish the dataset with a datasheet
+- [ ] Test set review [human-verified: pending]; publish the dataset with a datasheet
 - [ ] Hosted API and zero-shot baselines
 - [ ] LoRA fine-tuning of 0.6B and 1.7B models (ablations: data size, filtering, script, prompt format)
 - [ ] 4-bit quantization, CPU latency benchmark, cost comparison
