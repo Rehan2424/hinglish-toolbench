@@ -44,7 +44,7 @@ BUNDLE = os.path.dirname(glob.glob('/kaggle/input/**/finetune.py', recursive=Tru
 DATA = os.path.dirname(glob.glob('/kaggle/input/**/train.jsonl', recursive=True)[0])
 WORK = '/kaggle/working'
 MODELS = ['Qwen/Qwen3-1.7B', 'Qwen/Qwen3-0.6B']   # the 1.7B model is the one exported to GGUF
-ZERO_SHOT = True                                   # same prompt, no fine-tuning, for the before/after table
+ZERO_SHOT = False   # zero-shot base-model predictions (slow: base models ramble); when True they run after the LoRA steps
 HF_USER = 'Rehan2424'
 
 def run(cmd):
@@ -114,16 +114,16 @@ def read_log(model):
 def pipeline(model):
     s, run_dir = slug(model), f'{WORK}/{slug(model)}-lora'
     steps = []
-    if ZERO_SHOT:
-        steps += [f'python {BUNDLE}/predict.py --model {model} --data {DATA}/{t}.jsonl '
-                  f'--out {WORK}/preds/{s}-zeroshot-{t}.jsonl --batch-size 8'
-                  for t in TESTS if t != 'test_noisy']
     steps.append(f'python {BUNDLE}/finetune.py --model {model} --train {DATA}/train.jsonl '
                  f'--dev {DATA}/dev.jsonl --out {run_dir} --epochs 2 --lr 2e-4 --lora-r 16 '
                  f'--batch-size 4 --grad-accum 4')
     steps += [f'python {BUNDLE}/predict.py --model {model} --adapter {run_dir}/adapter '
               f'--data {DATA}/{t}.jsonl --out {WORK}/preds/{s}-lora-{t}.jsonl --batch-size 8'
               for t in TESTS]
+    if ZERO_SHOT:
+        steps += [f'python {BUNDLE}/predict.py --model {model} --data {DATA}/{t}.jsonl '
+                  f'--out {WORK}/preds/{s}-zeroshot-{t}.jsonl --batch-size 8 --max-new-tokens 200'
+                  for t in TESTS if t != 'test_noisy']
     return ' && '.join(steps)
 
 os.makedirs(f'{WORK}/preds', exist_ok=True)
