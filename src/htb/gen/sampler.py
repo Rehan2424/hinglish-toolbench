@@ -45,7 +45,10 @@ class Draft:
         return list(self.hints.values()) + self.extra
 
 
-def _city_hint(rng: random.Random, role: str, city: str) -> str:
+def _city_hint(rng: random.Random, role: str, city: str,
+               codes: dict[str, list[str]] | None = None) -> str:
+    if codes and city in codes and rng.random() < 0.15:
+        return f'{role}: {city} (write only its code "{rng.choice(codes[city])}")'
     if city in lx.CITY_COLLOQUIAL and rng.random() < 0.35:
         return f'{role}: {city} (call it "{rng.choice(lx.CITY_COLLOQUIAL[city])}")'
     return f"{role}: {city}"
@@ -184,8 +187,8 @@ def s_search_trains(rng: random.Random, ctx: Context) -> Draft:
     if src == ctx.city and rng.random() < 0.7:
         d.hints["source"] = "Do not name the departure city (user leaves from where they are)"
     else:
-        d.hints["source"] = _city_hint(rng, "From", src)
-    d.hints["destination"] = _city_hint(rng, "To", dst)
+        d.hints["source"] = _city_hint(rng, "From", src, lx.STATION_CODES)
+    d.hints["destination"] = _city_hint(rng, "To", dst, lx.STATION_CODES)
     d.hints["date"] = f'Date: "{future_date_phrase(rng, day, ctx.dt.date())}"'
     if rng.random() < 0.5:
         cls, said = rng.choice([("SL", "sleeper"), ("3A", "3AC / third AC"), ("2A", "2AC"),
@@ -219,8 +222,8 @@ def s_search_flights(rng: random.Random, ctx: Context) -> Draft:
     if src == ctx.city and rng.random() < 0.6:
         d.hints["source"] = "Do not name the departure city (user flies from where they are)"
     else:
-        d.hints["source"] = _city_hint(rng, "From", src)
-    d.hints["destination"] = _city_hint(rng, "To", dst)
+        d.hints["source"] = _city_hint(rng, "From", src, lx.AIRPORT_CODES)
+    d.hints["destination"] = _city_hint(rng, "To", dst, lx.AIRPORT_CODES)
     d.hints["date"] = f'Date: "{future_date_phrase(rng, day, ctx.dt.date())}"'
     if rng.random() < 0.25:
         ret = day + timedelta(days=rng.randint(2, 10))
@@ -375,7 +378,7 @@ def s_create_calendar_event(rng: random.Random, ctx: Context) -> Draft:
         d.args["duration_minutes"] = mins
         d.hints["duration_minutes"] = f'Length: "{phrase}"'
     if rng.random() < 0.4:
-        people = rng.sample([p for p in lx.PEOPLE if p[0].isupper() and " " not in p][:16],
+        people = rng.sample([p for p in lx.PEOPLE if p[0].isupper() and " " not in p],
                             rng.randint(1, 3))
         d.args["attendees"] = people
         d.hints["attendees"] = "Invite: " + ", ".join(people)
@@ -500,9 +503,10 @@ def _weighted(rng: random.Random, weights: dict[str, int]) -> str:
     return rng.choices(list(weights), list(weights.values()))[0]
 
 
-def build_scenario(rng: random.Random, sid: str, category: str | None = None) -> Scenario:
+def build_scenario(rng: random.Random, sid: str, category: str | None = None,
+                   weights: dict[str, float] | None = None) -> Scenario:
     ctx = sample_context(rng)
-    category = category or _weighted(rng, CATEGORY_WEIGHTS)
+    category = category or _weighted(rng, weights or CATEGORY_WEIGHTS)
     script = _weighted(rng, SCRIPT_WEIGHTS)
     style = [s for s, p in STYLE_OPTIONS if rng.random() < p]
     meta: dict[str, Any] = {}
@@ -554,10 +558,11 @@ def build_scenario(rng: random.Random, sid: str, category: str | None = None) ->
                     turns=turns, expected=expected, meta=meta)
 
 
-def build_scenarios(n: int, seed: int, prefix: str = "s") -> list[Scenario]:
+def build_scenarios(n: int, seed: int, prefix: str = "s",
+                    weights: dict[str, float] | None = None) -> list[Scenario]:
     rng = random.Random(seed)
     width = len(str(n))
-    return [build_scenario(rng, f"{prefix}{i:0{width}d}") for i in range(n)]
+    return [build_scenario(rng, f"{prefix}{i:0{width}d}", weights=weights) for i in range(n)]
 
 
 __all__ = ["Draft", "Scenario", "SAMPLERS", "build_scenario", "build_scenarios", "WEEKDAYS_EN"]

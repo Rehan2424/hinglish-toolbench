@@ -57,7 +57,10 @@ def cmd_tools(args: argparse.Namespace) -> None:
 def cmd_scenarios(args: argparse.Namespace) -> None:
     from .gen.sampler import build_scenarios
 
-    scenarios = build_scenarios(args.n, args.seed, prefix=args.prefix)
+    weights = None
+    if args.weights:
+        weights = {k: float(v) for k, v in (kv.split("=") for kv in args.weights.split(","))}
+    scenarios = build_scenarios(args.n, args.seed, prefix=args.prefix, weights=weights)
     n = write_jsonl(args.out, (s.model_dump() for s in scenarios))
     print(f"wrote {n} scenarios to {args.out}")
     print(dict(Counter(s.category for s in scenarios)))
@@ -173,6 +176,24 @@ def cmd_compare(args: argparse.Namespace) -> None:
     print("\n".join(lines))
 
 
+def cmd_noisify(args: argparse.Namespace) -> None:
+    from .gen.noise import noisify
+
+    rng = random.Random(args.seed)
+    out, noisy = [], 0
+    for ex in _load_examples(args.examples):
+        copy = noisify(ex, rng) if rng.random() < args.frac else None
+        if args.keep_original:
+            out.append(ex)
+            if copy is not None:
+                out.append(copy.model_copy(update={"id": f"{ex.id}~n"}))
+        else:
+            out.append(copy or ex)
+        noisy += copy is not None
+    n = write_jsonl(args.out, (e.model_dump() for e in out))
+    print(f"wrote {n} examples ({noisy} noisy) to {args.out}")
+
+
 def cmd_export_sft(args: argparse.Namespace) -> None:
     from .sft import to_sft
 
@@ -269,6 +290,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--prefix", default="s")
     p.add_argument("--out", required=True)
+    p.add_argument("--weights", help="category weights, e.g. single=40,irrelevant=30,parallel=10")
     p.set_defaults(fn=cmd_scenarios)
 
     p = sub.add_parser("generate", help="teacher model phrases scenarios as user messages")
@@ -339,6 +361,14 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--auto", nargs="*", help="examples accepted without review (from review --audit-frac)")
     p.set_defaults(fn=cmd_apply_review)
+
+    p = sub.add_parser("noisify", help="add chat-style spelling noise (labels stay valid)")
+    p.add_argument("--examples", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--frac", type=float, default=1.0, help="share of examples to make noisy")
+    p.add_argument("--keep-original", action="store_true", help="output originals plus noisy copies")
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(fn=cmd_noisify)
 
     p = sub.add_parser("export-sft", help="render examples as chat data for fine-tuning")
     p.add_argument("--examples", required=True)
