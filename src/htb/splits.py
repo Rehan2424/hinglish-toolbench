@@ -47,6 +47,41 @@ def split_train_dev(examples: list[Example], dev_frac: float, seed: int
     return train, dev
 
 
+def plan_review(examples: list[Example], primary: str, audit_frac: float, seed: int = 0
+                ) -> tuple[list[Example], list[Example]]:
+    """Split test candidates into (to review by hand, accepted without review).
+
+    Flagged for review: the primary verifier did not recover the label (only a
+    fallback did, or none did) or the script label was corrected. Of the examples
+    the primary verifier confirmed, a random ``audit_frac`` is reviewed too, which
+    measures the error rate of the ones accepted without review. The reason is kept
+    in ``meta["review_reason"]``; the review page does not show it, so audits are blind.
+    """
+    rng = random.Random(seed)
+    flagged, confirmed = [], []
+    for ex in examples:
+        by = ex.meta.get("verified_by")
+        if by is None:
+            reason = "no verifier agreed"
+        elif primary not in by:
+            reason = "only a fallback verifier agreed"
+        elif ex.meta.get("script_relabelled"):
+            reason = "script relabelled"
+        else:
+            confirmed.append(ex)
+            continue
+        flagged.append(ex.model_copy(update={"meta": {**ex.meta, "review_reason": reason}}))
+    rng.shuffle(confirmed)
+    k = round(len(confirmed) * audit_frac)
+    audit = [ex.model_copy(update={"meta": {**ex.meta, "review_reason": "audit"}})
+             for ex in confirmed[:k]]
+    auto = [ex.model_copy(update={"meta": {**ex.meta, "auto_accepted": True}})
+            for ex in confirmed[k:]]
+    to_review = flagged + audit
+    rng.shuffle(to_review)
+    return to_review, auto
+
+
 def apply_review(candidates: list[Example], decisions: dict[str, Any]) -> tuple[list[Example], dict]:
     """Build the test set from reviewer decisions exported by the review page.
 
@@ -56,11 +91,16 @@ def apply_review(candidates: list[Example], decisions: dict[str, Any]) -> tuple[
     out, stats = [], defaultdict(int)
     for ex in candidates:
         d = decisions.get(ex.id)
+        audit = ex.meta.get("review_reason") == "audit"
         if not d:
             stats["undecided"] += 1
             continue
+        if audit:
+            stats["audit_reviewed"] += 1
         if d.get("decision") != "accept":
             stats["rejected"] += 1
+            if audit:
+                stats["audit_errors"] += 1
             continue
         meta = {**ex.meta, "human_reviewed": True}
         expected = ex.expected
@@ -71,6 +111,8 @@ def apply_review(candidates: list[Example], decisions: dict[str, Any]) -> tuple[
             if expected.model_dump() != ex.expected.model_dump():
                 meta["label_edited"] = True
                 stats["edited"] += 1
+                if audit:
+                    stats["audit_errors"] += 1
         if d.get("comment"):
             meta["review_comment"] = d["comment"]
         out.append(ex.model_copy(update={"expected": expected, "meta": meta}))

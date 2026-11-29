@@ -59,3 +59,26 @@ def test_review_html_embeds_data_safely(seeds):
     start = html.index('type="application/json">') + len('type="application/json">')
     payload = json.loads(html[start: html.index("</script>", start)].replace("<\\/", "</"))
     assert payload[0]["messages"][0]["content"] == "</script><b>x</b>" and len(payload) == 3
+
+
+def test_plan_review_flags_risky_and_audits_confirmed(seeds):
+    from htb.splits import plan_review
+
+    def with_meta(ex, i, **meta):
+        return ex.model_copy(update={"id": f"x{i}", "meta": meta})
+
+    pool = [with_meta(seeds[0], i, verified_by="gemini/gemma-4-31b-it") for i in range(20)]
+    pool += [with_meta(seeds[0], 100, verified_by="groq/openai/gpt-oss-120b"),
+             with_meta(seeds[0], 101, verified_by=None),
+             with_meta(seeds[0], 102, verified_by="gemini/gemma-4-31b-it", script_relabelled=True)]
+    review, auto = plan_review(pool, "gemma-4-31b", audit_frac=0.1, seed=0)
+    reasons = sorted(e.meta["review_reason"] for e in review)
+    assert reasons.count("audit") == 2 and len(review) == 5 and len(auto) == 18
+    assert all(e.meta.get("auto_accepted") for e in auto)
+    assert not {e.id for e in review} & {e.id for e in auto}
+
+    decisions = {e.id: {"decision": "accept"} for e in review}
+    audited = [e for e in review if e.meta["review_reason"] == "audit"]
+    decisions[audited[0].id] = {"decision": "reject"}
+    _, stats = apply_review(review, decisions)
+    assert stats["audit_reviewed"] == 2 and stats["audit_errors"] == 1

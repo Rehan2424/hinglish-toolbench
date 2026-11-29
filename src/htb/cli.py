@@ -212,6 +212,14 @@ def cmd_review(args: argparse.Namespace) -> None:
     if args.limit:
         examples = examples[: args.limit]
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    if args.audit_frac is not None:
+        from .splits import plan_review
+
+        examples, auto = plan_review(examples, args.primary, args.audit_frac, args.seed)
+        auto_path = Path(args.out).with_suffix(".auto.jsonl")
+        write_jsonl(auto_path, (e.model_dump() for e in auto))
+        reasons = Counter(e.meta["review_reason"] for e in examples)
+        print(f"{len(auto)} accepted without review ({auto_path}); to review: {dict(reasons)}")
     Path(args.out).write_text(render_review_html(examples, args.title), encoding="utf-8")
     write_jsonl(Path(args.out).with_suffix(".candidates.jsonl"), (e.model_dump() for e in examples))
     print(f"review page with {len(examples)} examples: {args.out}")
@@ -223,8 +231,15 @@ def cmd_apply_review(args: argparse.Namespace) -> None:
     candidates = _load_examples(args.candidates)
     decisions = json.loads(Path(args.decisions).read_text(encoding="utf-8"))
     accepted, stats = apply_review(candidates, decisions)
-    write_jsonl(args.out, (e.model_dump() for e in accepted))
+    auto = [ex for path in (args.auto or []) for ex in _load_examples(path)]
+    write_jsonl(args.out, (e.model_dump() for e in accepted + auto))
     print(stats)
+    if auto:
+        print(f"plus {len(auto)} accepted without review -> {len(accepted) + len(auto)} examples")
+    if stats.get("audit_reviewed"):
+        n, err = stats["audit_reviewed"], stats.get("audit_errors", 0)
+        print(f"audit of verifier-confirmed examples: {err}/{n} needed a fix or were rejected "
+              f"({100 * err / n:.1f}%)")
 
 
 def cmd_serve(args: argparse.Namespace) -> None:
@@ -312,12 +327,17 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--out", required=True, help="HTML file to write")
     p.add_argument("--title", default="Hinglish ToolBench: test set review")
     p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--audit-frac", type=float, default=None,
+                   help="review only flagged examples plus this share of verifier-confirmed ones")
+    p.add_argument("--primary", default="gemma-4-31b", help="primary verifier name (substring)")
+    p.add_argument("--seed", type=int, default=0)
     p.set_defaults(fn=cmd_review)
 
     p = sub.add_parser("apply-review", help="build the test set from exported review decisions")
     p.add_argument("--candidates", required=True)
     p.add_argument("--decisions", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--auto", nargs="*", help="examples accepted without review (from review --audit-frac)")
     p.set_defaults(fn=cmd_apply_review)
 
     p = sub.add_parser("export-sft", help="render examples as chat data for fine-tuning")
