@@ -21,8 +21,8 @@ md("""
 **Settings (right panel):** Accelerator → *GPU T4 x2* (or P100); Internet → *On*.
 
 1. *Add Input* → your uploaded `hinglish-toolbench-bundle` dataset (made by `scripts/make_kaggle_bundle.sh`).
-2. Optional: *Add-ons → Secrets* → add `HF_TOKEN` (a Hugging Face **write** token). The last step then uploads
-   the adapters and the quantized model to the Hub, so nothing large has to be downloaded.
+2. *Add-ons → Secrets* → add `HF_TOKEN` (a Hugging Face **write** token) and tick it. Predictions, adapters and
+   the quantized model are then uploaded to private Hub repos as soon as each is ready.
 3. *Save Version → Save & Run All (Commit)*: it runs in the background, so the browser can be closed.
    For each model: zero-shot predictions, LoRA fine-tuning, then predictions on the test set, its noisy
    copy and the Hinglish-FC external test. Then the 1.7B model is merged and exported to GGUF (Q4_K_M).
@@ -58,6 +58,29 @@ def run(cmd):
 
 def slug(model):
     return model.split('/')[-1].lower()
+
+try:
+    from kaggle_secrets import UserSecretsClient
+    HF_TOKEN = UserSecretsClient().get_secret('HF_TOKEN')
+except Exception:
+    HF_TOKEN = None
+print('HF_TOKEN secret:', 'found' if HF_TOKEN else 'not set (results stay in /kaggle/working)')
+
+
+def hub_upload(path, repo, repo_type='model'):
+    # Upload a file or folder to a private Hugging Face repo, if a token is set.
+    if not HF_TOKEN:
+        return
+    from huggingface_hub import HfApi
+    api = HfApi(token=HF_TOKEN)
+    api.create_repo(repo, repo_type=repo_type, private=True, exist_ok=True)
+    if os.path.isdir(path):
+        api.upload_folder(folder_path=path, repo_id=repo, repo_type=repo_type)
+    else:
+        api.upload_file(path_or_fileobj=path, path_in_repo=os.path.basename(path),
+                        repo_id=repo, repo_type=repo_type)
+    print('uploaded', path, '->', repo)
+
 
 def count_lines(path):
     with open(path) as fh:
@@ -127,6 +150,7 @@ print('done:', sorted(os.listdir(f'{WORK}/preds')))
 
 code("""
 run(f'cd {WORK} && zip -qr results.zip preds *-lora/adapter *-lora/train_summary.json *.log && ls -lh results.zip')
+hub_upload(f'{WORK}/results.zip', f'{HF_USER}/hinglish-toolbench-results', repo_type='dataset')
 """)
 
 md("## 2. Merge the 1.7B adapter and export GGUF for CPU inference (llama.cpp)")
@@ -158,28 +182,11 @@ run(f'rm -rf {gguf_dir}/{name}-F16.gguf {merged} {WORK}/llama.cpp {WORK}/*-lora/
     f'&& ls -lh {gguf_dir} && du -sh {WORK}')
 """)
 
-md("## 3. Optional: upload adapters and GGUF files to the Hugging Face Hub")
+md("## 3. Upload the adapters and the GGUF file to the Hugging Face Hub (private; needs HF_TOKEN)")
 code("""
-try:
-    from kaggle_secrets import UserSecretsClient
-    token = UserSecretsClient().get_secret('HF_TOKEN')
-except Exception:
-    token = None
-
-if not token:
-    print('No HF_TOKEN secret: skipping upload. Download the files from the Output tab instead.')
-else:
-    from huggingface_hub import HfApi
-    api = HfApi(token=token)
-    repo = f'{HF_USER}/{name}-GGUF'
-    api.create_repo(repo, exist_ok=True, private=True)
-    api.upload_folder(folder_path=gguf_dir, repo_id=repo)
-    print('uploaded', repo)
-    for model in MODELS:
-        repo = f'{HF_USER}/hinglish-toolbench-{slug(model)}-lora'
-        api.create_repo(repo, exist_ok=True, private=True)
-        api.upload_folder(folder_path=f'{WORK}/{slug(model)}-lora/adapter', repo_id=repo)
-        print('uploaded', repo)
+hub_upload(gguf_dir, f'{HF_USER}/{name}-GGUF')
+for model in MODELS:
+    hub_upload(f'{WORK}/{slug(model)}-lora/adapter', f'{HF_USER}/hinglish-toolbench-{slug(model)}-lora')
 """)
 
 nb = {"cells": cells,
