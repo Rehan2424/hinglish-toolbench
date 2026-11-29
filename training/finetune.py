@@ -116,7 +116,7 @@ def main() -> None:
                                    bnb_4bit_compute_dtype=dtype, bnb_4bit_use_double_quant=True)
     model = AutoModelForCausalLM.from_pretrained(args.model, **dtype_kwarg(dtype),
                                                  quantization_config=quant,
-                                                 device_map="auto" if cuda else None)
+                                                 device_map={"": 0} if cuda else None)
     if quant is not None:
         model = prepare_model_for_kbit_training(model)
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
@@ -124,6 +124,11 @@ def main() -> None:
     model = get_peft_model(model, LoraConfig(
         r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=args.lora_dropout,
         target_modules="all-linear", task_type="CAUSAL_LM"))
+    # fp16 mixed precision cannot unscale fp16 gradients (T4/P100 have no bf16),
+    # so the small set of trainable LoRA weights is kept in fp32.
+    for param in model.parameters():
+        if param.requires_grad:
+            param.data = param.data.float()
     model.print_trainable_parameters()
 
     steps_per_epoch = math.ceil(len(train) / (args.batch_size * args.grad_accum))

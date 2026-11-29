@@ -41,7 +41,7 @@ def main() -> None:
     dtype = (torch.bfloat16 if cuda and torch.cuda.is_bf16_supported()
              else torch.float16 if cuda else torch.float32)
     model = AutoModelForCausalLM.from_pretrained(args.model, **dtype_kwarg(dtype),
-                                                 device_map="auto" if cuda else None)
+                                                 device_map={"": 0} if cuda else None)
     if args.adapter:
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, args.adapter).merge_and_unload()
