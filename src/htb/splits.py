@@ -82,7 +82,8 @@ def plan_review(examples: list[Example], primary: str, audit_frac: float, seed: 
     return to_review, auto
 
 
-def apply_review(candidates: list[Example], decisions: dict[str, Any]) -> tuple[list[Example], dict]:
+def apply_review(candidates: list[Example], decisions: dict[str, Any], reviewer: str = "human"
+                 ) -> tuple[list[Example], dict]:
     """Build the test set from reviewer decisions exported by the review page.
 
     Accepted examples keep their label unless the reviewer edited it; edited labels
@@ -102,7 +103,7 @@ def apply_review(candidates: list[Example], decisions: dict[str, Any]) -> tuple[
             if audit:
                 stats["audit_errors"] += 1
             continue
-        meta = {**ex.meta, "human_reviewed": True}
+        meta = {**ex.meta, "reviewed_by": reviewer, "human_reviewed": reviewer == "human"}
         expected = ex.expected
         if d.get("expected") is not None:
             expected = Expected.model_validate(d["expected"])
@@ -143,9 +144,17 @@ def review_payload(examples: list[Example]) -> list[dict]:
     return rows
 
 
-def render_review_html(examples: list[Example], title: str = "Test set review") -> str:
+def render_review_html(examples: list[Example], title: str = "Test set review",
+                       suggestions: dict[str, Any] | None = None) -> str:
+    """``suggestions`` (id -> {"decision", "comment"}) are shown as hints only; every
+    example stays undecided until the reviewer presses Accept or Reject."""
     from importlib.resources import files
 
     template = files("htb").joinpath("review_template.html").read_text(encoding="utf-8")
-    data = json.dumps(review_payload(examples), ensure_ascii=False).replace("</", "<\\/")
+    rows = review_payload(examples)
+    for row in rows:
+        if suggestions and row["id"] in suggestions:
+            sug = suggestions[row["id"]]
+            row["suggestion"] = {"decision": sug.get("decision"), "comment": sug.get("comment", "")}
+    data = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")
     return template.replace("__TITLE__", title).replace("__DATA__", data)

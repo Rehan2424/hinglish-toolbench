@@ -260,7 +260,9 @@ def cmd_review(args: argparse.Namespace) -> None:
         write_jsonl(auto_path, (e.model_dump() for e in auto))
         reasons = Counter(e.meta["review_reason"] for e in examples)
         print(f"{len(auto)} accepted without review ({auto_path}); to review: {dict(reasons)}")
-    Path(args.out).write_text(render_review_html(examples, args.title), encoding="utf-8")
+    suggestions = (json.loads(Path(args.suggestions).read_text(encoding="utf-8"))
+                   if args.suggestions else None)
+    Path(args.out).write_text(render_review_html(examples, args.title, suggestions), encoding="utf-8")
     write_jsonl(Path(args.out).with_suffix(".candidates.jsonl"), (e.model_dump() for e in examples))
     print(f"review page with {len(examples)} examples: {args.out}")
 
@@ -270,7 +272,7 @@ def cmd_apply_review(args: argparse.Namespace) -> None:
 
     candidates = _load_examples(args.candidates)
     decisions = json.loads(Path(args.decisions).read_text(encoding="utf-8"))
-    accepted, stats = apply_review(candidates, decisions)
+    accepted, stats = apply_review(candidates, decisions, reviewer=args.reviewer)
     auto = [ex for path in (args.auto or []) for ex in _load_examples(path)]
     write_jsonl(args.out, (e.model_dump() for e in accepted + auto))
     print(stats)
@@ -371,6 +373,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--audit-frac", type=float, default=None,
                    help="review only flagged examples plus this share of verifier-confirmed ones")
     p.add_argument("--primary", default="gemma-4-31b", help="primary verifier name (substring)")
+    p.add_argument("--suggestions", help="decisions JSON to show as hints (the reviewer still decides)")
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(fn=cmd_review)
 
@@ -379,6 +382,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--decisions", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--auto", nargs="*", help="examples accepted without review (from review --audit-frac)")
+    p.add_argument("--reviewer", default="human",
+                   help="who made the decisions, stored in each example's meta (e.g. human, llm)")
     p.set_defaults(fn=cmd_apply_review)
 
     p = sub.add_parser("eval-external", help="score predictions on an external test (Hinglish-FC)")

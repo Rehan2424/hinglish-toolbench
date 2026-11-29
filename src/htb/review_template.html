@@ -56,6 +56,7 @@
   kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px;
         border-radius: 4px; padding: 0 5px; }
   .help { color: var(--muted); font-size: 13px; margin-top: 14px; }
+  .hint { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: #fff7e0; color: #6b4e00; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -110,6 +111,7 @@ function render() {
     <h2>Expected assistant action</h2>
     <textarea id="label" spellcheck="false">${esc(JSON.stringify(label, null, 2))}</textarea>
     <div class="err" id="err"></div>
+    ${ex.suggestion ? `<div class="hint">Suggestion: <b>${esc(ex.suggestion.decision)}</b>${ex.suggestion.comment ? " — " + esc(ex.suggestion.comment) : ""} (you decide: A or R)</div>` : ""}
     ${attempts}
     <ul class="checks">
       <li>Is it something a real user would type? Is the script right?</li>

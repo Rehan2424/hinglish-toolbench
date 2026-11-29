@@ -326,7 +326,19 @@ def _free_text_alternates() -> dict[str, list[str]]:
             table.setdefault(label, []).append(said)
     for label, extra in _EXTRA_PARAPHRASES.items():
         table.setdefault(label, []).extend(extra)
+    # cuisines: the user's own words ("Punjabi khana") and everyday names count too
+    for label, said in CUISINES.items():
+        table.setdefault(label, []).extend(said + _CUISINE_EXTRA.get(label, []))
     return table
+
+
+_CUISINE_EXTRA: dict[str, list[str]] = {
+    "north indian": ["Punjabi", "Punjabi food"],
+    "south indian": ["dosa idli", "South Indian food"],
+    "italian": ["pizza", "pasta"],
+    "street food": ["chaat wala"],
+    "desserts": ["sweets", "mithai"],
+}
 
 
 FREE_TEXT_ALTERNATES: dict[str, list[str]] = _free_text_alternates()
