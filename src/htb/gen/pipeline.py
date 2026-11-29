@@ -153,7 +153,7 @@ def generate(scenarios: Iterable[Scenario], teacher: Chat, out_path: str | Path,
     def work(s: Scenario) -> tuple[str, dict]:
         prompt = build_teacher_prompt(s, (style_examples or {}).get(s.script))
         raw = teacher.chat([{"role": "user", "content": prompt}], temperature=temperature,
-                           max_tokens=600)
+                           max_tokens=1500)
         try:
             ex = assemble(s, extract_json(raw) or _loose_user(raw))
         except ValueError as exc:
