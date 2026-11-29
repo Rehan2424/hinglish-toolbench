@@ -178,7 +178,7 @@ htb compare --examples data/test.jsonl --phenomena \
 scripts/make_kaggle_bundle.sh data/splits data/test.jsonl   # data + scripts -> dist/kaggle_bundle
 # upload as a Kaggle dataset, then run training/kaggle_finetune.ipynb. For Qwen3-1.7B and 0.6B it runs
 #   zero-shot predictions -> LoRA fine-tuning -> predictions with the adapter,
-# then merges the 1.7B adapter and exports GGUF (Q4_K_M, Q8_0) for llama.cpp,
+# then merges the 1.7B adapter and exports a 4-bit GGUF (Q4_K_M) for llama.cpp,
 # and uploads adapters and GGUF files to the Hugging Face Hub if an HF_TOKEN secret is set
 htb eval --examples data/test.jsonl --predictions preds/qwen3-1.7b-lora.jsonl
 ```

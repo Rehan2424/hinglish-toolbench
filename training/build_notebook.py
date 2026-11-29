@@ -25,13 +25,13 @@ md("""
    the adapters and the quantized model to the Hub, so nothing large has to be downloaded.
 3. *Save Version → Save & Run All (Commit)*: it runs in the background, so the browser can be closed.
    For each model: zero-shot predictions, LoRA fine-tuning, then predictions on the test set, its noisy
-   copy and the Hinglish-FC external test. Then the 1.7B model is merged and exported to GGUF.
+   copy and the Hinglish-FC external test. Then the 1.7B model is merged and exported to GGUF (Q4_K_M).
 4. Download `results.zip` (predictions, adapters, training summaries) and score locally with `htb eval`.
 """)
 
 code("""
 !nvidia-smi --query-gpu=name,memory.total --format=csv
-!pip install -q -U peft accelerate huggingface_hub
+!pip install -q -U peft accelerate
 """)
 
 code("""
@@ -152,9 +152,10 @@ run(f'pip install -q {WORK}/llama.cpp/gguf-py sentencepiece')
 run(f'python {WORK}/llama.cpp/convert_hf_to_gguf.py {merged} --outtype f16 --outfile {gguf_dir}/{name}-F16.gguf')
 run(f'cmake -S {WORK}/llama.cpp -B {WORK}/llama.cpp/build -DGGML_CUDA=OFF -DLLAMA_CURL=OFF > /dev/null '
     f'&& cmake --build {WORK}/llama.cpp/build --target llama-quantize -j 4 > /dev/null')
-for quant in ['Q4_K_M', 'Q8_0']:
+for quant in ['Q4_K_M']:
     run(f'{WORK}/llama.cpp/build/bin/llama-quantize {gguf_dir}/{name}-F16.gguf {gguf_dir}/{name}-{quant}.gguf {quant}')
-run(f'rm -rf {gguf_dir}/{name}-F16.gguf {merged} {WORK}/llama.cpp && ls -lh {gguf_dir}')
+run(f'rm -rf {gguf_dir}/{name}-F16.gguf {merged} {WORK}/llama.cpp {WORK}/*-lora/checkpoint-* '
+    f'&& ls -lh {gguf_dir} && du -sh {WORK}')
 """)
 
 md("## 3. Optional: upload adapters and GGUF files to the Hugging Face Hub")
