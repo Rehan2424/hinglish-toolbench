@@ -128,12 +128,12 @@ else:
     from huggingface_hub import HfApi
     api = HfApi(token=token)
     repo = f'{HF_USER}/{name}-GGUF'
-    api.create_repo(repo, exist_ok=True)
+    api.create_repo(repo, exist_ok=True, private=True)
     api.upload_folder(folder_path=gguf_dir, repo_id=repo)
     print('uploaded', repo)
     for model in MODELS:
         repo = f'{HF_USER}/hinglish-toolbench-{slug(model)}-lora'
-        api.create_repo(repo, exist_ok=True)
+        api.create_repo(repo, exist_ok=True, private=True)
         api.upload_folder(folder_path=f'{WORK}/{slug(model)}-lora/adapter', repo_id=repo)
         print('uploaded', repo)
 """)
