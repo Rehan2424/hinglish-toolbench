@@ -21,6 +21,24 @@ def dtype_kwarg(dtype) -> dict:
     return {"dtype": dtype} if major >= 5 else {"torch_dtype": dtype}
 
 
+def pick_dtype(precision: str = "auto"):
+    """Weights/compute dtype for this machine.
+
+    ``torch.cuda.is_bf16_supported()`` also returns True on GPUs that only emulate
+    bfloat16 (T4, P100, V100), where bf16 runs many times slower than fp16. So bf16 is
+    used only on compute capability 8.0+ (A100, L4, RTX 30xx and newer), fp16 on
+    older GPUs and fp32 on CPU.
+    """
+    import torch
+
+    if precision != "auto":
+        return {"bf16": torch.bfloat16, "fp16": torch.float16, "fp32": torch.float32}[precision]
+    if not torch.cuda.is_available():
+        return torch.float32
+    major, _ = torch.cuda.get_device_capability()
+    return torch.bfloat16 if major >= 8 else torch.float16
+
+
 def read_jsonl(path: str | Path) -> list[dict]:
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]

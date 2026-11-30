@@ -1,8 +1,14 @@
-"""Write training/kaggle_finetune.ipynb (run: python training/build_notebook.py)."""
+"""Write training/kaggle_finetune.ipynb (run: python training/build_notebook.py).
+
+The notebook is self-contained: the training scripts in this folder are written into it,
+so changing them does not need a new version of the Kaggle dataset (which then only
+holds the data).
+"""
 
 import json
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
 cells = []
 
 
@@ -16,17 +22,24 @@ def code(text):
 
 
 md("""
-# Hinglish ToolBench: LoRA fine-tuning, evaluation predictions and GGUF export
+# Hinglish ToolBench: LoRA fine-tuning and evaluation predictions
 
-**Settings (right panel):** Accelerator → *GPU T4 x2* (or P100); Internet → *On*.
+**Before running**
+1. Settings (right panel): Accelerator → *GPU T4 x2*; Internet → *On*.
+2. *Add Input* → the `hinglish-toolbench-bundle` dataset (made by `scripts/make_kaggle_bundle.sh`).
+3. *Add-ons → Secrets* → `HF_TOKEN` (a Hugging Face **write** token), with its box ticked for this notebook.
 
-1. *Add Input* → your uploaded `hinglish-toolbench-bundle` dataset (made by `scripts/make_kaggle_bundle.sh`).
-2. *Add-ons → Secrets* → add `HF_TOKEN` (a Hugging Face **write** token) and tick it. Predictions, adapters and
-   the quantized model are then uploaded to private Hub repos as soon as each is ready.
-3. *Save Version → Save & Run All (Commit)*: it runs in the background, so the browser can be closed.
-   For each model: zero-shot predictions, LoRA fine-tuning, then predictions on the test set, its noisy
-   copy and the Hinglish-FC external test. Then the 1.7B model is merged and exported to GGUF (Q4_K_M).
-4. Download `results.zip` (predictions, adapters, training summaries) and score locally with `htb eval`.
+**Run:** *Save Version → Save & Run All (Commit)* runs in the background (the browser can be closed),
+or *Run All* in the editor. The first cell stops at once if the token or the internet is missing.
+
+**Nothing is kept only on Kaggle.** Every 10 minutes, and whenever a model finishes, predictions,
+adapters, logs and training checkpoints are uploaded to a private Hugging Face dataset repo. If a
+session ends early, run the notebook again: it downloads that state and continues from the newest
+checkpoint and the last written prediction.
+
+For each model: LoRA fine-tuning (sized to `TRAIN_BUDGET_MIN`), predictions on the test set, its noisy
+copy and the Hinglish-FC external test, then zero-shot predictions of the base model.
+The GGUF export for CPU inference runs locally from the uploaded adapter (`scripts/export_gguf.py`).
 """)
 
 code("""
@@ -36,16 +49,24 @@ code("""
 
 code("""
 import glob
+import json
 import os
 import subprocess
-import sys
+import time
 
-BUNDLE = os.path.dirname(glob.glob('/kaggle/input/**/finetune.py', recursive=True)[0])
+from huggingface_hub import HfApi, hf_hub_download, snapshot_download
+
 DATA = os.path.dirname(glob.glob('/kaggle/input/**/train.jsonl', recursive=True)[0])
 WORK = '/kaggle/working'
-MODELS = ['Qwen/Qwen3-1.7B', 'Qwen/Qwen3-0.6B']   # the 1.7B model is the one exported to GGUF
-ZERO_SHOT = False   # zero-shot base-model predictions (slow: base models ramble); when True they run after the LoRA steps
+SCRIPTS = f'{WORK}/scripts'          # written by the %%writefile cells below
+MODELS = ['Qwen/Qwen3-1.7B', 'Qwen/Qwen3-0.6B']
+TRAIN_BUDGET_MIN = 240               # per model; epochs/examples are lowered to fit
+ZERO_SHOT = True                     # base-model predictions, run after the fine-tuned ones
 HF_USER = 'Rehan2424'
+RESULTS_REPO = f'{HF_USER}/hinglish-toolbench-results'
+os.makedirs(SCRIPTS, exist_ok=True)
+os.makedirs(f'{WORK}/preds', exist_ok=True)
+
 
 def run(cmd):
     \"\"\"Run a shell command and stream its output; stop the notebook if it fails.\"\"\"
@@ -56,53 +77,96 @@ def run(cmd):
     if proc.wait() != 0:
         raise RuntimeError(f'command failed: {cmd}')
 
+
 def slug(model):
     return model.split('/')[-1].lower()
-
-try:
-    from kaggle_secrets import UserSecretsClient
-    HF_TOKEN = UserSecretsClient().get_secret('HF_TOKEN')
-except Exception:
-    HF_TOKEN = None
-print('HF_TOKEN secret:', 'found' if HF_TOKEN else 'not set (results stay in /kaggle/working)')
-
-
-def hub_upload(path, repo, repo_type='model'):
-    # Upload a file or folder to a private Hugging Face repo, if a token is set.
-    if not HF_TOKEN:
-        return
-    from huggingface_hub import HfApi
-    api = HfApi(token=HF_TOKEN)
-    api.create_repo(repo, repo_type=repo_type, private=True, exist_ok=True)
-    if os.path.isdir(path):
-        api.upload_folder(folder_path=path, repo_id=repo, repo_type=repo_type)
-    else:
-        api.upload_file(path_or_fileobj=path, path_in_repo=os.path.basename(path),
-                        repo_id=repo, repo_type=repo_type)
-    print('uploaded', path, '->', repo)
 
 
 def count_lines(path):
     with open(path) as fh:
         return sum(1 for _ in fh)
 
-sys.path.insert(0, BUNDLE)
-print('bundle:', BUNDLE, '| data:', DATA)
+
+# Fail now, not after hours of training, if results could not be uploaded.
+try:
+    from kaggle_secrets import UserSecretsClient
+    HF_TOKEN = UserSecretsClient().get_secret('HF_TOKEN')
+except Exception:
+    HF_TOKEN = None
+if not HF_TOKEN:
+    raise RuntimeError('HF_TOKEN secret not found: Add-ons -> Secrets -> add HF_TOKEN and tick its box '
+                       'for this notebook, then run again.')
+api = HfApi(token=HF_TOKEN)
+print('Hugging Face login OK:', api.whoami()['name'])
+api.create_repo(RESULTS_REPO, repo_type='dataset', private=True, exist_ok=True)
+
 TESTS = [t for t in ['test', 'test_noisy', 'hfc_test'] if os.path.exists(f'{DATA}/{t}.jsonl')]
 for split in ['train', 'dev', 'test', 'test_noisy', 'hfc_test']:
     path = f'{DATA}/{split}.jsonl'
     print(split, count_lines(path) if os.path.exists(path) else 'missing')
 """)
 
-md("""
-## 1. Zero-shot, fine-tuning and predictions for each model
+md("## Training and inference scripts (same as `training/` in the repository)")
+for name in ["common.py", "finetune.py", "predict.py"]:
+    code(f"%%writefile /kaggle/working/scripts/{name}\n" + (HERE / name).read_text(encoding="utf-8"))
 
-With two GPUs (T4 x2) the two models run at the same time, one per GPU; with one GPU they
-run one after the other. Each model's log is written to `/kaggle/working/<model>.log`.
+md("## Sync with the Hugging Face Hub, and restore an earlier session")
+code("""
+SYNC_PATTERNS = ['preds/*.jsonl', '*.log', '*-lora/plan.json', '*-lora/train_summary.json',
+                 '*-lora/adapter/*', '*-lora/checkpoint-*/*']
+
+
+def sync():
+    \"\"\"Upload new or changed results to the private results repo; True on success.\"\"\"
+    try:
+        api.upload_folder(folder_path=WORK, repo_id=RESULTS_REPO, repo_type='dataset',
+                          allow_patterns=SYNC_PATTERNS, commit_message='sync')
+        print('synced to', RESULTS_REPO, time.strftime('%H:%M'), flush=True)
+        return True
+    except Exception as e:
+        print('sync failed, will retry:', str(e)[:300], flush=True)
+        return False
+
+
+def restore():
+    \"\"\"Download what an earlier session uploaded: predictions, logs, adapters, and for a
+    model still in training its newest complete checkpoint (plus the best one so far).\"\"\"
+    files = api.list_repo_files(RESULTS_REPO, repo_type='dataset')
+    want = [f for f in files if '/checkpoint-' not in f and not f.startswith('.')]
+    for model in MODELS:
+        s = slug(model)
+        if any(f.startswith(f'{s}-lora/adapter/') for f in files):
+            continue
+        steps = sorted(int(f.split('/')[1].split('-')[1]) for f in files
+                       if f.startswith(f'{s}-lora/checkpoint-') and f.endswith('/trainer_state.json'))
+        if not steps:
+            continue
+        last = f'{s}-lora/checkpoint-{steps[-1]}'
+        with open(hf_hub_download(RESULTS_REPO, f'{last}/trainer_state.json',
+                                  repo_type='dataset', token=HF_TOKEN)) as fh:
+            state = json.load(fh)
+        dirs = {last}
+        if state.get('best_model_checkpoint'):
+            dirs.add(f"{s}-lora/{os.path.basename(state['best_model_checkpoint'])}")
+        want += [f for f in files if any(f.startswith(d + '/') for d in dirs)]
+        print(f'{s}: resuming from {last}')
+    if want:
+        snapshot_download(RESULTS_REPO, repo_type='dataset', local_dir=WORK, allow_patterns=want,
+                          token=HF_TOKEN)
+    print('restored', len(want), 'files;', 'predictions:', sorted(os.listdir(f'{WORK}/preds')))
+
+
+restore()
+""")
+
+md("""
+## Fine-tuning and predictions for each model
+
+With two GPUs (T4 x2) the two models run at the same time, one per GPU; with one GPU they run
+one after the other. Each model's log is `/kaggle/working/<model>.log`. Steps already done in an
+earlier session are skipped.
 """)
 code("""
-import time
-
 import torch
 
 # Qwen's 152K-token vocabulary makes the logits large: one example per step (with
@@ -110,93 +174,91 @@ import torch
 os.environ['PYTORCH_CUDA_ALLOC_CONF'] = 'expandable_segments:True'
 
 
-def read_log(model):
-    with open(f'{WORK}/{slug(model)}.log') as fh:
-        return fh.read()
-
-
 def pipeline(model):
     s, run_dir = slug(model), f'{WORK}/{slug(model)}-lora'
-    steps = []
-    steps.append(f'python {BUNDLE}/finetune.py --model {model} --train {DATA}/train.jsonl '
-                 f'--dev {DATA}/dev.jsonl --out {run_dir} --epochs 2 --lr 2e-4 --lora-r 16 '
-                 f'--batch-size 1 --grad-accum 16')
-    steps += [f'python {BUNDLE}/predict.py --model {model} --adapter {run_dir}/adapter '
+    steps = [f'( [ -f {run_dir}/adapter/adapter_config.json ] || python {SCRIPTS}/finetune.py '
+             f'--model {model} --train {DATA}/train.jsonl --dev {DATA}/dev.jsonl --out {run_dir} '
+             f'--epochs 2 --lr 2e-4 --lora-r 16 --batch-size 1 --grad-accum 16 '
+             f'--time-budget-min {TRAIN_BUDGET_MIN} --resume )']
+    steps += [f'python {SCRIPTS}/predict.py --model {model} --adapter {run_dir}/adapter '
               f'--data {DATA}/{t}.jsonl --out {WORK}/preds/{s}-lora-{t}.jsonl --batch-size 8'
               for t in TESTS]
     if ZERO_SHOT:
-        steps += [f'python {BUNDLE}/predict.py --model {model} --data {DATA}/{t}.jsonl '
+        steps += [f'python {SCRIPTS}/predict.py --model {model} --data {DATA}/{t}.jsonl '
                   f'--out {WORK}/preds/{s}-zeroshot-{t}.jsonl --batch-size 8 --max-new-tokens 200'
                   for t in TESTS if t != 'test_noisy']
     return ' && '.join(steps)
 
-os.makedirs(f'{WORK}/preds', exist_ok=True)
-n_gpu = torch.cuda.device_count()
-print('GPUs:', n_gpu)
-if n_gpu >= 2:
-    procs = {m: subprocess.Popen(f'CUDA_VISIBLE_DEVICES={i} bash -c "{pipeline(m)}" '
-                                 f'> {WORK}/{slug(m)}.log 2>&1', shell=True)
-             for i, m in enumerate(MODELS[:2])}
-    while any(p.poll() is None for p in procs.values()):
-        time.sleep(120)
-        for m in procs:
-            tail = read_log(m).strip().splitlines()[-1:] or ['']
-            print(f'[{slug(m)}]', tail[0][-160:], flush=True)
-    for m, p in procs.items():
-        if p.returncode != 0:
-            print(read_log(m)[-3000:])
-            raise RuntimeError(f'{m} failed; see {WORK}/{slug(m)}.log')
-else:
-    for m in MODELS:
-        run(f'bash -c "{pipeline(m)}"')
-print('done:', sorted(os.listdir(f'{WORK}/preds')))
+
+def log_tail(model, n=1):
+    path = f'{WORK}/{slug(model)}.log'
+    if not os.path.exists(path):
+        return ''
+    with open(path, errors='replace') as fh:
+        lines = fh.read().replace('\\r', '\\n').strip().splitlines()
+    return '\\n'.join(lines[-n:])
+
+
+queue, running, codes = list(MODELS), {}, {}
+free_gpus = list(range(max(1, torch.cuda.device_count())))
+print('GPUs:', torch.cuda.device_count())
+tick = 0
+while queue or running:
+    while queue and free_gpus:
+        model, gpu = queue.pop(0), free_gpus.pop(0)
+        cmd = f'CUDA_VISIBLE_DEVICES={gpu} bash -c "{pipeline(model)}" >> {WORK}/{slug(model)}.log 2>&1'
+        running[model] = (gpu, subprocess.Popen(cmd, shell=True))
+    time.sleep(120)
+    tick += 1
+    for model, (gpu, proc) in list(running.items()):
+        print(f'[{slug(model)}]', log_tail(model)[-160:], flush=True)
+        if proc.poll() is not None:
+            codes[model] = proc.returncode
+            free_gpus.append(gpu)
+            del running[model]
+            print(f'{model} finished with exit code {proc.returncode}', flush=True)
+            sync()
+    if tick % 5 == 0:
+        sync()
+print('exit codes:', codes, '| predictions:', sorted(os.listdir(f'{WORK}/preds')))
 """)
 
+md("## Final upload")
 code("""
-run(f'cd {WORK} && zip -qr results.zip preds *-lora/adapter *-lora/train_summary.json *.log && ls -lh results.zip')
-hub_upload(f'{WORK}/results.zip', f'{HF_USER}/hinglish-toolbench-results', repo_type='dataset')
-""")
-
-md("## 2. Merge the 1.7B adapter and export GGUF for CPU inference (llama.cpp)")
-code("""
-import torch
-from common import dtype_kwarg
-from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer
-
-base_model = MODELS[0]
-name = f'hinglish-toolbench-{slug(base_model)}'
-merged, gguf_dir = f'{WORK}/merged', f'{WORK}/gguf'
-os.makedirs(gguf_dir, exist_ok=True)
-
-base = AutoModelForCausalLM.from_pretrained(base_model, **dtype_kwarg(torch.float16))
-model = PeftModel.from_pretrained(base, f'{WORK}/{slug(base_model)}-lora/adapter').merge_and_unload()
-model.save_pretrained(merged, safe_serialization=True)
-AutoTokenizer.from_pretrained(f'{WORK}/{slug(base_model)}-lora/adapter').save_pretrained(merged)
-del model, base
-
-run(f'git clone -q --depth 1 https://github.com/ggml-org/llama.cpp {WORK}/llama.cpp')
-run(f'pip install -q {WORK}/llama.cpp/gguf-py sentencepiece')
-run(f'python {WORK}/llama.cpp/convert_hf_to_gguf.py {merged} --outtype f16 --outfile {gguf_dir}/{name}-F16.gguf')
-run(f'cmake -S {WORK}/llama.cpp -B {WORK}/llama.cpp/build -DGGML_CUDA=OFF -DLLAMA_CURL=OFF > /dev/null '
-    f'&& cmake --build {WORK}/llama.cpp/build --target llama-quantize -j 4 > /dev/null')
-for quant in ['Q4_K_M']:
-    run(f'{WORK}/llama.cpp/build/bin/llama-quantize {gguf_dir}/{name}-F16.gguf {gguf_dir}/{name}-{quant}.gguf {quant}')
-run(f'rm -rf {gguf_dir}/{name}-F16.gguf {merged} {WORK}/llama.cpp {WORK}/*-lora/checkpoint-* '
-    f'&& ls -lh {gguf_dir} && du -sh {WORK}')
-""")
-
-md("## 3. Upload the adapters and the GGUF file to the Hugging Face Hub (private; needs HF_TOKEN)")
-code("""
-hub_upload(gguf_dir, f'{HF_USER}/{name}-GGUF')
-for model in MODELS:
-    hub_upload(f'{WORK}/{slug(model)}-lora/adapter', f'{HF_USER}/hinglish-toolbench-{slug(model)}-lora')
+uploaded = False
+for _ in range(6):
+    uploaded = sync()
+    if uploaded:
+        break
+    time.sleep(60)
+# A local copy for the Output panel; never stops the cell.
+subprocess.run(f'cd {WORK} && zip -qr results.zip preds *-lora/adapter *-lora/*.json *.log; ls -lh results.zip',
+               shell=True)
+for model, rc in codes.items():
+    if rc != 0:
+        print(f'--- {model} failed; end of its log:')
+        print(log_tail(model, 40))
+if not uploaded:
+    # Keep the session busy (an idle one is shut down and /kaggle/working is wiped) and
+    # keep retrying; results.zip can also be downloaded from the Output panel meanwhile.
+    print('Upload failed. Retrying every 5 minutes for up to 4 hours; meanwhile results.zip '
+          'can be downloaded from the Output panel.', flush=True)
+    for _ in range(48):
+        time.sleep(300)
+        if sync():
+            uploaded = True
+            break
+if uploaded:
+    run(f'rm -rf {WORK}/*-lora/checkpoint-*')   # already on the Hub; keeps the saved output small
+    print('All results are in https://huggingface.co/datasets/' + RESULTS_REPO)
+if any(rc != 0 for rc in codes.values()):
+    raise RuntimeError(f'some runs failed: {codes}')
 """)
 
 nb = {"cells": cells,
       "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
                    "language_info": {"name": "python"}},
       "nbformat": 4, "nbformat_minor": 5}
-out = Path(__file__).with_name("kaggle_finetune.ipynb")
+out = HERE / "kaggle_finetune.ipynb"
 out.write_text(json.dumps(nb, indent=1), encoding="utf-8")
 print(f"wrote {out}")
