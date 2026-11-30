@@ -22,7 +22,7 @@ This project has three parts:
 2. **A label-first synthetic data pipeline** that produces training data with correct-by-construction labels.
 3. **A distilled small model**, fine-tuned with LoRA and quantized for CPU inference, compared against hosted APIs on accuracy, latency and cost.
 
-> **Status:** benchmark design, data pipeline and evaluation harness are complete and tested. Data generation, fine-tuning and results are in progress (see [Roadmap](#roadmap)).
+> **Status:** benchmark, data pipeline, fine-tuned models and serving are complete. A LoRA-tuned Qwen3-1.7B reaches 73.7% task accuracy, against 80.4% for Gemma 4 26B, and runs on a laptop CPU as a 1.1 GB file ([Results](#results)). Next: final test-set review, dataset release and a date-resolution study (see [Roadmap](#roadmap)).
 
 ---
 
@@ -104,7 +104,65 @@ Results are reported overall, by category, by script, and **by Hinglish phenomen
 
 ## Results
 
-*Coming soon:* hosted API baselines, zero-shot and few-shot small models, and the fine-tuned model (full precision and 4-bit), with CPU latency and cost per 1,000 requests.
+All numbers are on the 703-example test set [human-verified: pending]; they will be recomputed once the review is final. Task accuracy counts an example as correct only if the action, every tool name and every argument match.
+
+| Model | Size | Runs on | Task accuracy (95% CI) | Arg F1 | False calls | Latency p50 |
+|---|---|---|---|---|---|---|
+| Qwen3-0.6B, zero-shot | 0.6B | T4 GPU | 13.9 (11.5–16.5) | 27.6 | 75.1 | 0.9 s ᵃ |
+| Qwen3-1.7B, zero-shot | 1.7B | T4 GPU | 29.0 (25.8–32.3) | 50.1 | 57.4 | 1.4 s ᵃ |
+| **Qwen3-0.6B + LoRA (this project)** | 0.6B | T4 GPU | 59.5 (55.8–63.2) | 74.7 | 26.0 | 1.0 s ᵃ |
+| **Qwen3-1.7B + LoRA (this project)** | 1.7B | T4 GPU | **73.7 (70.3–76.8)** | 84.4 | 13.6 | 1.3 s ᵃ |
+| **Qwen3-1.7B + LoRA, 4-bit GGUF (Q4_K_M)** | 1.1 GB file | laptop CPU ᵇ | 69.7 (66.1–72.8) | 80.6 | 17.2 | 6.7 s |
+| Gemma 4 26B | 26B | Google API | 80.4 (77.2–83.2) | 92.2 | 7.1 | 15.9 s ᶜ |
+
+ᵃ Batched inference (8 per batch), time per example. ᵇ Intel i7-1065G7 (4 cores, 2019), llama.cpp, one request at a time. ᶜ Free tier, including network and queueing.
+False calls: share of examples that should get a clarifying question or a plain reply where the model called a tool anyway.
+
+**On a laptop CPU**, the 4-bit file costs 4 points of accuracy (73.7 → 69.7). Most of the changes are small: an optional argument dropped, a time off by 30 minutes. A request takes 6.7 s at the median and 10.7 s at the 90th percentile. About 2 s of that is reading the request-specific end of the prompt, because llama.cpp caches the shared instructions and tool list. The other ~5 s is writing about 45 output tokens at ~10 tokens/s.
+
+On the 229 examples that every model, including the earlier llama.cpp baselines, answered:
+
+| Model | Task accuracy (95% CI) |
+|---|---|
+| Qwen3-0.6B zero-shot (llama.cpp, Q8) | 15.7 (11.3–20.5) |
+| Qwen3-1.7B zero-shot (llama.cpp, Q8) | 31.9 (25.8–38.0) |
+| Qwen3-0.6B + LoRA | 65.9 (59.4–72.0) |
+| gpt-oss-20b (Groq) | 69.0 (62.9–74.7) |
+| **Qwen3-1.7B + LoRA** | **77.7 (72.0–83.4)** |
+| Gemma 4 26B (Google API) | 80.3 (75.1–85.6) |
+
+Gemma 4 and gpt-oss are siblings of two of the verifier models, so their scores may be optimistic (see [Limitations](#limitations)).
+
+**What fine-tuning fixed, and what it did not.** Fine-tuning taught the output format and tool choice: 100% of outputs parse, the right tools are picked 95% of the time, and no tool is ever invented. What remains hard is resolving spoken dates and times. Of the 1.7B model's 185 errors, 69 are wrong only in a date or time argument.
+
+| Phenomenon | n | 0.6B zero-shot | 0.6B + LoRA | 1.7B + LoRA | Gemma 4 26B |
+|---|---|---|---|---|---|
+| *kal* (tomorrow / yesterday) | 57 | 0.0 | 47.4 | 70.2 | 71.9 |
+| *parso* (day after tomorrow) | 13 | 0.0 | 23.1 | 38.5 | 92.3 |
+| weekday reference ("coming Friday") | 56 | 0.0 | 7.1 | 17.9 | 71.4 |
+| *saade / sava / paune* times | 55 | 0.0 | 16.4 | 21.8 | 40.0 |
+| spoken amount (*dedh hazaar*, *2 lakh*) | 20 | 0.0 | 20.0 | 50.0 | 55.0 |
+| implicit city (the user's own) | 36 | 0.0 | 52.8 | 69.4 | 52.8 |
+| colloquial city name (*Bombay*, *Dilli*) | 11 | 9.1 | 36.4 | 54.5 | 72.7 |
+
+By task type, the 1.7B model is strongest on single calls (74.9%), declining out-of-scope requests (92.3%) and multi-turn clarification (72.2%), and weakest on parallel calls (55.2%). By script: Latin-script Hinglish 76.7%, English 73.2%, Devanagari 63.7%.
+
+**Robustness to chat-style spelling** (*nhi*, *kro*, *plz*). On the 317 test messages that the noise injector changed, accuracy drops by 2.2 points for the 1.7B model (77.6 → 75.4) and 3.5 points for the 0.6B model (59.3 → 55.8).
+
+**Outside test set: Hinglish-FC.** This model was not trained on Hinglish-FC's templates; its only shared source is the Hinglish-TOP *train* split. Turn-correct accuracy on the 674-turn test (Hinglish-FC's model numbers are from its model card):
+
+| Model | All (674) | Hinglish-TOP, human-written (300) | Template (294) | AI-drafted, reviewed (80) |
+|---|---|---|---|---|
+| Qwen3-0.6B zero-shot (this project's prompt) | 14.0 | 0.0 | 23.1 | 32.5 |
+| Qwen3-1.7B zero-shot (this project's prompt) | 28.8 | 1.0 | 52.4 | 46.2 |
+| Qwen3-1.7B base (Hinglish-FC's prompt, from its model card) | 27.7 | 8.0 | 46.9 | 31.3 |
+| Qwen3-0.6B + LoRA (this project) | 43.3 | 32.0 | 55.4 | 41.2 |
+| **Qwen3-1.7B + LoRA (this project)** | **54.4** | 42.0 | 67.0 | 55.0 |
+| Hinglish-FC v2 (Qwen3-1.7B, trained on its own train split) | 73.6 | 60.7 | 85.7 | 77.5 |
+
+This project's converted test and scorer give the base model 28.8%, close to the 27.7% Hinglish-FC reports with its own prompt and scorer. Fine-tuning here nearly doubles that. Hinglish-FC's own model stays ahead on its test set, as expected for in-distribution training (9,200 examples, including the same template families). The model here transfers without having seen those templates, but it rarely asks for clarification in Hinglish-FC's style (8/53 versus 36/53).
+
+**Training.** 2,803 examples: 1,338 from this pipeline, 165 noisy copies of them, 850 Hinglish-TOP and 450 xLAM. Tool lists are shuffled and subsetted per example. LoRA r=16 on all linear layers, 2 epochs, learning rate 2e-4, one free Kaggle T4 per model: 199 minutes for 1.7B and 160 minutes for 0.6B. An early run was about 5× slower: `torch.cuda.is_bf16_supported()` returns True on a T4 through emulation, so training ran in emulated bf16. The scripts now choose fp16 on GPUs older than compute capability 8.0.
 
 ## Limitations
 
@@ -172,18 +230,23 @@ htb compare --examples data/test.jsonl --phenomena \
 
 ## Fine-tuning
 
-`training/` holds a self-contained LoRA pipeline (transformers + peft). The loss is masked to the assistant's answer, and the LoRA weights stay in fp32, so fp16 training works on GPUs without bf16 (T4, P100). It fits a free 16 GB Kaggle or Colab GPU for models up to ~2B parameters.
+`training/` holds a self-contained LoRA pipeline (transformers + peft). The loss is masked to the assistant's answer. On GPUs without native bf16 (T4, P100) it trains in fp16 with the LoRA weights kept in fp32. It fits a free 16 GB Kaggle or Colab GPU for models up to ~2B parameters.
+
+- `--time-budget-min` times a few training examples first, then lowers the epochs (or the number of examples) so training ends within the budget.
+- `--resume` continues from the newest complete checkpoint.
 
 ```bash
-scripts/make_kaggle_bundle.sh data/splits data/test.jsonl   # data + scripts -> dist/kaggle_bundle
-# upload as a Kaggle dataset, then run training/kaggle_finetune.ipynb. For Qwen3-1.7B and 0.6B it runs
-#   zero-shot predictions -> LoRA fine-tuning -> predictions with the adapter,
-# then merges the 1.7B adapter and exports a 4-bit GGUF (Q4_K_M) for llama.cpp,
-# and uploads adapters and GGUF files to the Hugging Face Hub if an HF_TOKEN secret is set
-htb eval --examples data/test.jsonl --predictions preds/qwen3-1.7b-lora.jsonl
+scripts/make_kaggle_bundle.sh data/splits data/test.jsonl   # data -> dist/kaggle_bundle (a Kaggle dataset)
+# then run training/kaggle_finetune.ipynb on a T4 x2. For Qwen3-1.7B and 0.6B in parallel it runs
+#   LoRA fine-tuning -> predictions on test / noisy test / Hinglish-FC -> zero-shot predictions.
+htb eval --examples data/test.jsonl --predictions preds/qwen3-1.7b-lora-test.jsonl
+
+# on a laptop: merge the adapter and quantize to a 4-bit GGUF for llama.cpp
+python scripts/export_gguf.py --base Qwen/Qwen3-1.7B --adapter <adapter dir> --out models \
+    --name hinglish-toolbench-qwen3-1.7b --llama-cpp-src <llama.cpp> --quantize <llama-quantize>
 ```
 
-The notebook is generated by `training/build_notebook.py`.
+Free notebook sessions get cut off, so the notebook stops at once if no `HF_TOKEN` secret is set. While it runs, it uploads predictions, adapters, logs and checkpoints to a private Hugging Face repo every 10 minutes. Run again, it restores them and continues where it stopped. It is generated by `training/build_notebook.py`, with the training scripts embedded.
 
 ## Serving
 
@@ -258,12 +321,14 @@ tests/            unit and pipeline tests
 - [x] Pilot run and fixes (script compliance, verifier disagreement, free-text scoring)
 - [x] Test-set review tooling, splits, chat export
 - [x] LoRA training and inference pipeline (smoke-tested end to end)
-- [ ] Generate and verify the training set (in progress)
-- [ ] Test set review [human-verified: pending]; publish the dataset with a datasheet
-- [ ] Hosted API and zero-shot baselines
-- [ ] LoRA fine-tuning of 0.6B and 1.7B models (ablations: data size, filtering, script, prompt format)
-- [ ] 4-bit quantization, CPU latency benchmark, cost comparison
+- [x] Generate and verify the training set (first release: 1,338 examples plus outside data)
+- [x] Hosted API and zero-shot baselines
+- [x] LoRA fine-tuning of 0.6B and 1.7B models; robustness to noisy spelling; Hinglish-FC transfer
+- [x] 4-bit quantization and CPU latency benchmark
 - [x] FastAPI service, demo page, MCP server
+- [ ] Test set review [human-verified: pending]; publish the dataset with a datasheet
+- [ ] Date-resolution study: give the model a short calendar in the context, since weekday and *parso* references are the largest error source
+- [ ] Ablations (data size, outside data, noisy copies), several seeds
 - [ ] Docker image with the fine-tuned model, live demo on Hugging Face Spaces
 
 ## License
