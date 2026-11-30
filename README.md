@@ -112,13 +112,17 @@ All numbers are on the 703-example test set [human-verified: pending]; they will
 | Qwen3-1.7B, zero-shot | 1.7B | T4 GPU | 29.0 (25.8–32.3) | 50.1 | 57.4 | 1.4 s ᵃ |
 | **Qwen3-0.6B + LoRA (this project)** | 0.6B | T4 GPU | 59.5 (55.8–63.2) | 74.7 | 26.0 | 1.0 s ᵃ |
 | **Qwen3-1.7B + LoRA (this project)** | 1.7B | T4 GPU | **73.7 (70.3–76.8)** | 84.4 | 13.6 | 1.3 s ᵃ |
+| **Qwen3-1.7B + LoRA, 8-bit GGUF (Q8_0)** | 1.8 GB file | laptop CPU ᵇ | 73.4 (70.3–76.5) | 84.6 | 10.7 | 9.6 s |
 | **Qwen3-1.7B + LoRA, 4-bit GGUF (Q4_K_M)** | 1.1 GB file | laptop CPU ᵇ | 69.7 (66.1–72.8) | 80.6 | 17.2 | 6.7 s |
 | Gemma 4 26B | 26B | Google API | 80.4 (77.2–83.2) | 92.2 | 7.1 | 15.9 s ᶜ |
 
 ᵃ Batched inference (8 per batch), time per example. ᵇ Intel i7-1065G7 (4 cores, 2019), llama.cpp, one request at a time. ᶜ Free tier, including network and queueing.
 False calls: share of examples that should get a clarifying question or a plain reply where the model called a tool anyway.
 
-**On a laptop CPU**, the 4-bit file costs 4 points of accuracy (73.7 → 69.7). Most of the changes are small: an optional argument dropped, a time off by 30 minutes. A request takes 6.7 s at the median and 10.7 s at the 90th percentile. About 2 s of that is reading the request-specific end of the prompt, because llama.cpp caches the shared instructions and tool list. The other ~5 s is writing about 45 output tokens at ~10 tokens/s.
+**On a laptop CPU**, the 8-bit file keeps full accuracy (73.4 vs 73.7) and answers in 9.6 s at the median.
+- **4-bit:** about 30% faster (6.7 s median, 10.7 s at the 90th percentile), but costs 4 points (69.7). Most of the changes are small: an optional argument dropped, a time off by 30 minutes.
+- **Where the time goes (4-bit):** about 2 s is reading the request-specific end of the prompt, because llama.cpp caches the shared instructions and tool list. The other ~5 s is writing about 45 output tokens at ~10 tokens/s.
+- **Which to use:** 8-bit when accuracy matters, 4-bit on low-memory devices.
 
 On the 229 examples that every model, including the earlier llama.cpp baselines, answered:
 
