@@ -8,10 +8,18 @@ so every model sees exactly the same instructions.
 from __future__ import annotations
 
 import json
+import os
+from datetime import datetime, timedelta
 from functools import lru_cache
 
 from .schema import Context, Example, Expected
 from .tools import TOOLS
+
+# Prompt versions. v1 is the original protocol. v2 adds what error analysis of the
+# fine-tuned models showed them getting wrong most: a three-week calendar, so "coming
+# Friday" or "agle hafte budhvaar" becomes a lookup instead of date arithmetic, and the
+# spoken time and amount words. Select with the HTB_PROMPT environment variable.
+PROMPT_VERSION = os.environ.get("HTB_PROMPT", "v1")
 
 SYSTEM_TEMPLATE = """\
 You are the assistant inside an Indian super-app. Users write in Hinglish (romanized \
@@ -49,6 +57,25 @@ Now: {now} ({weekday}). User's city: {city}.
 """
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+SPOKEN_NUMBERS_RULE = """\
+7. Spoken numbers: "saade N" is N:30, "sava N" is N:15, "paune N" is a quarter to N \
+(N-1:45), "dedh" is 1:30 and "dhai" is 2:30. The same words scale amounts: "dedh hazaar" \
+is 1500, "dhai lakh" is 250000. "subah" is 4-11 am, "dopahar" 12-3 pm, "shaam" 4-7 pm \
+and "raat" 8 pm-3 am.
+"""
+
+
+def calendar_line(dt: datetime) -> str:
+    """Dates of this week and next week (weeks start Monday), e.g.
+    ``Calendar: this week Mon 2026-11-23, ...; next week Mon 2026-11-30, ...``.
+    Two weeks cover "is <day>", "coming <day>" and "agle hafte <day>" from any day."""
+    monday = dt.date() - timedelta(days=dt.weekday())
+    weeks = []
+    for label, week in (("this week", 0), ("next week", 1)):
+        days = (monday + timedelta(days=7 * week + i) for i in range(7))
+        weeks.append(f"{label} " + ", ".join(f"{d:%a} {d.isoformat()}" for d in days))
+    return "Calendar: " + "; ".join(weeks) + "."
 
 
 def _type(schema: dict) -> str:
@@ -95,7 +122,8 @@ def tools_block(style: str = "compact") -> str:
     return "\n".join(compact_signature(s) for s in schemas)
 
 
-def render_system(ctx: Context, schemas: list[dict] | None = None) -> str:
+def render_system(ctx: Context, schemas: list[dict] | None = None,
+                  version: str | None = None) -> str:
     """The per-request context goes last, so everything before it (instructions and
     tools, ~95% of the prompt) is identical across requests. Inference servers such as
     llama.cpp and vLLM then reuse its KV cache instead of recomputing it, which is the
@@ -103,11 +131,22 @@ def render_system(ctx: Context, schemas: list[dict] | None = None) -> str:
 
     ``schemas`` replaces the default 17 tools, e.g. a shuffled subset during training
     or another benchmark's tools. Each schema is ``{"name", "description", "parameters"}``.
+    ``version`` is the prompt version (default: ``HTB_PROMPT``, else v1).
     """
+    version = version or PROMPT_VERSION
+    if version not in ("v1", "v2"):
+        raise ValueError(f"unknown prompt version {version!r}")
     tools = tools_block() if schemas is None else "\n".join(compact_signature(s) for s in schemas)
-    return SYSTEM_TEMPLATE.format(
+    text = SYSTEM_TEMPLATE.format(
         now=ctx.now, weekday=WEEKDAYS[ctx.dt.weekday()], city=ctx.city, tools=tools
     )
+    if version == "v2":
+        # The calendar goes before "Now:", so requests on the same day share the
+        # cached prefix up to the current time.
+        rules_end = text.index("\n\nNow: ")
+        text = (text[:rules_end] + "\n" + SPOKEN_NUMBERS_RULE.rstrip("\n") + "\n\n"
+                + calendar_line(ctx.dt) + text[rules_end + 1:])
+    return text
 
 
 def system_prompt(example: Example) -> str:

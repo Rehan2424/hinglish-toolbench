@@ -2,21 +2,39 @@
 
 The notebook is self-contained: the training scripts in this folder are written into it,
 so changing them does not need a new version of the Kaggle dataset (which then only
-holds the data).
+holds the data). Each experiment gets its own Kaggle dataset and results repo, so a
+new run never restores another run's adapters:
+
+    python training/build_notebook.py --bundle hinglish-toolbench-bundle-v2 \
+        --results hinglish-toolbench-results-v2 --out training/kaggle_finetune_v2.ipynb
 """
 
+import argparse
 import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+ap = argparse.ArgumentParser()
+ap.add_argument("--bundle", default="hinglish-toolbench-bundle", help="Kaggle dataset name")
+ap.add_argument("--results", default="hinglish-toolbench-results", help="Hugging Face dataset repo name")
+ap.add_argument("--budget-min", type=int, default=240, help="training time budget per model")
+ap.add_argument("--out", default=str(HERE / "kaggle_finetune.ipynb"))
+ARGS = ap.parse_args()
 cells = []
 
 
+def fill(text):
+    return (text.replace("__BUNDLE__", ARGS.bundle).replace("__RESULTS__", ARGS.results)
+            .replace("__BUDGET__", str(ARGS.budget_min)))
+
+
 def md(text):
+    text = fill(text)
     cells.append({"cell_type": "markdown", "metadata": {}, "source": text.strip("\n").splitlines(True)})
 
 
 def code(text):
+    text = fill(text)
     cells.append({"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [],
                   "source": text.strip("\n").splitlines(True)})
 
@@ -26,7 +44,7 @@ md("""
 
 **Before running**
 1. Settings (right panel): Accelerator → *GPU T4 x2*; Internet → *On*.
-2. *Add Input* → the `hinglish-toolbench-bundle` dataset (made by `scripts/make_kaggle_bundle.sh`).
+2. *Add Input* → the `__BUNDLE__` dataset (made by `scripts/make_kaggle_bundle.sh`).
 3. *Add-ons → Secrets* → `HF_TOKEN` (a Hugging Face **write** token), with its box ticked for this notebook.
 
 **Run:** *Save Version → Save & Run All (Commit)* runs in the background (the browser can be closed),
@@ -56,14 +74,14 @@ import time
 
 from huggingface_hub import HfApi, hf_hub_download, snapshot_download
 
-DATA = os.path.dirname(glob.glob('/kaggle/input/**/train.jsonl', recursive=True)[0])
+DATA = os.path.dirname(glob.glob('/kaggle/input/**/__BUNDLE__/**/train.jsonl', recursive=True)[0])
 WORK = '/kaggle/working'
 SCRIPTS = f'{WORK}/scripts'          # written by the %%writefile cells below
 MODELS = ['Qwen/Qwen3-1.7B', 'Qwen/Qwen3-0.6B']
-TRAIN_BUDGET_MIN = 240               # per model; epochs/examples are lowered to fit
+TRAIN_BUDGET_MIN = __BUDGET__  # per model; epochs/examples are lowered to fit
 ZERO_SHOT = True                     # base-model predictions, run after the fine-tuned ones
 HF_USER = 'Rehan2424'
-RESULTS_REPO = f'{HF_USER}/hinglish-toolbench-results'
+RESULTS_REPO = f'{HF_USER}/__RESULTS__'
 os.makedirs(SCRIPTS, exist_ok=True)
 os.makedirs(f'{WORK}/preds', exist_ok=True)
 
@@ -259,6 +277,6 @@ nb = {"cells": cells,
       "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
                    "language_info": {"name": "python"}},
       "nbformat": 4, "nbformat_minor": 5}
-out = HERE / "kaggle_finetune.ipynb"
+out = Path(ARGS.out)
 out.write_text(json.dumps(nb, indent=1), encoding="utf-8")
 print(f"wrote {out}")
