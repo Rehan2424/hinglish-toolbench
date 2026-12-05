@@ -201,7 +201,7 @@ def cmd_noisify(args: argparse.Namespace) -> None:
     rng = random.Random(args.seed)
     out, noisy = [], 0
     for ex in _load_examples(args.examples):
-        copy = noisify(ex, rng) if rng.random() < args.frac else None
+        copy = noisify(ex, rng, style=args.style) if rng.random() < args.frac else None
         noisy += copy is not None
         if args.mode == "replace":        # every example, noisy where possible
             out.append(copy or ex)
@@ -398,6 +398,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--mode", choices=["replace", "copies", "changed"], default="replace",
                    help="replace: all examples, noisy where possible; copies: only noisy copies "
                         "with new ids (augmentation); changed: only noisy rows, same ids (robustness test)")
+    p.add_argument("--style", choices=["chat", "phone"], default="chat",
+                   help="chat: shortcuts (nahi -> nhi); phone: also spelling variants, autocorrect "
+                        "look-alikes, words run together, stray full stops")
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(fn=cmd_noisify)
 

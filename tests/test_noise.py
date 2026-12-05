@@ -16,6 +16,18 @@ def test_noise_changes_filler_but_never_label_carrying_words():
     assert any("plz" in o or "pls" in o for o in outs) and any("nhi" in o or "nai" in o for o in outs)
 
 
+def test_phone_noise_keeps_names_numbers_and_date_words():
+    text = "kal subah 7 baje Priya ko 1500 bhej do aur Delhi ka mausam kaisa hai batao please"
+    outs = [noisify_text(text, random.Random(s), p=1.0, style="phone") for s in range(100)]
+    for out in outs:
+        low = out.lower()
+        assert "kal" in low and "7" in low and "1500" in low and "priya" in low and "delhi" in low
+    joined = " ".join(outs)
+    assert any(w in joined for w in ("beje", "bje")) and any(w in joined for w in ("subh", "subha", "subeh"))
+    assert " ." in joined                      # stray full stops appear
+    assert any(len(o.split()) < len(text.split()) for o in outs)   # words run together sometimes
+
+
 def test_only_roman_examples_get_a_noisy_copy():
     def ex(script, text):
         return Example(id="x", category="single", script=script,
