@@ -22,7 +22,7 @@ This project has three parts:
 2. **A label-first synthetic data pipeline** that produces training data with correct-by-construction labels.
 3. **A distilled small model**, fine-tuned with LoRA and quantized for CPU inference, compared against hosted APIs on accuracy, latency and cost.
 
-> **Status:** benchmark, data pipeline, fine-tuned models and serving are complete. A LoRA-tuned Qwen3-1.7B reaches 73.7% task accuracy, against 80.4% for Gemma 4 26B, and runs on a laptop CPU as a 1.1 GB file ([Results](#results)). Next: final test-set review, dataset release and a date-resolution study (see [Roadmap](#roadmap)).
+> **Status:** benchmark, data pipeline, fine-tuned models and serving are complete. A LoRA-tuned Qwen3-1.7B reaches 73.7% task accuracy (76.1% with a calendar in the prompt), against 80.4% for Gemma 4 26B. It runs on a laptop CPU with no loss in 8-bit ([Results](#results)). Next: a test set of requests from real users, final test-set review and dataset release (see [Roadmap](#roadmap)).
 
 ---
 
@@ -167,6 +167,38 @@ By task type, the 1.7B model is strongest on single calls (74.9%), declining out
 This project's converted test and scorer give the base model 28.8%, close to the 27.7% Hinglish-FC reports with its own prompt and scorer. Fine-tuning here nearly doubles that. Hinglish-FC's own model stays ahead on its test set, as expected for in-distribution training (9,200 examples, including the same template families). The model here transfers without having seen those templates, but it rarely asks for clarification in Hinglish-FC's style (8/53 versus 36/53).
 
 **Training.** 2,803 examples: 1,338 from this pipeline, 165 noisy copies of them, 850 Hinglish-TOP and 450 xLAM. Tool lists are shuffled and subsetted per example. LoRA r=16 on all linear layers, 2 epochs, learning rate 2e-4, one free Kaggle T4 per model: 199 minutes for 1.7B and 160 minutes for 0.6B. An early run was about 5× slower: `torch.cuda.is_bf16_supported()` returns True on a T4 through emulation, so training ran in emulated bf16. The scripts now choose fp16 on GPUs older than compute capability 8.0.
+
+### Is the bottleneck Hinglish or calendar arithmetic?
+
+The error analysis above points at dates. To test that, prompt v2 (`HTB_PROMPT=v2`) adds two things to the system prompt:
+- the dates of this week and next week (*"Calendar: this week Mon 2027-01-25, …"*), so "coming Friday" becomes a lookup instead of a calculation;
+- one rule for spoken times and amounts (*sava N* is N:15, *paune N* is N-1:45, *dedh hazaar* is 1500).
+
+Everything else is identical: the same 2,803 training examples and the same test examples. Only the system prompt changes, which makes it about 20% longer. The 1.7B model trained for 1.9 epochs instead of 2 to stay within the same time budget.
+
+| Model | Prompt v1 | Prompt v2 | Change |
+|---|---|---|---|
+| **Qwen3-1.7B + LoRA, 155 date/time examples** | 40.0 | **58.7** | **+18.7** (McNemar p < 0.0001) |
+| Qwen3-1.7B + LoRA, the other 548 examples | 83.2 | 81.0 | −2.2 (p = 0.10, not significant) |
+| Qwen3-1.7B + LoRA, all 703 | 73.7 | 76.1 | +2.4 (p = 0.09) |
+| Qwen3-0.6B + LoRA, all 703 | 59.5 | 60.6 | +1.1 |
+| Qwen3-1.7B zero-shot, all 703 | 29.0 | 27.7 | −1.3 |
+| Gemma 4 26B, the 696 examples it answered with both prompts | 80.2 | 80.8 | +0.6 |
+
+| Phenomenon (1.7B + LoRA) | n | Prompt v1 | Prompt v2 |
+|---|---|---|---|
+| weekday reference | 56 | 17.9 | 41.1 |
+| *saade / sava / paune* time | 55 | 21.8 | 47.3 |
+| *kal* | 57 | 70.2 | 84.2 |
+| *parso* | 13 | 38.5 | 61.5 |
+| spoken amount | 20 | 50.0 | 45.0 |
+
+**Findings:**
+- **The small model's date errors are mostly arithmetic.** With the calendar in front of it, the fine-tuned 1.7B model fixes 35 date and time examples and breaks 6. Weekday references and spoken times more than double. Spoken amounts do not improve, so that rule alone is not enough.
+- **Context alone does not help.** The untrained base model does not use the calendar (29.0 → 27.7). Gemma 4 26B barely needs it (80.2 → 80.8), because it already does the arithmetic. The gain needs both the context and fine-tuning.
+- **Unchanged elsewhere:** robustness to noisy spelling (−1.6 points with v2, −2.2 with v1) and Hinglish-FC, whose arguments keep the user's words (53.9 vs 54.4).
+
+v1 stays the default prompt, so every number above it in this README is reproducible.
 
 ## Limitations
 
@@ -331,7 +363,8 @@ tests/            unit and pipeline tests
 - [x] 4-bit quantization and CPU latency benchmark
 - [x] FastAPI service, demo page, MCP server
 - [ ] Test set review [human-verified: pending]; publish the dataset with a datasheet
-- [ ] Date-resolution study: give the model a short calendar in the context, since weekday and *parso* references are the largest error source
+- [x] Date-resolution study: a two-week calendar in the prompt lifts date/time accuracy from 40.0 to 58.7 (prompt v2)
+- [ ] Real-user test set: requests typed and spoken by real users (collection in progress)
 - [ ] Ablations (data size, outside data, noisy copies), several seeds
 - [ ] Docker image with the fine-tuned model, live demo on Hugging Face Spaces
 
