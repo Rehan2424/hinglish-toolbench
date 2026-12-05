@@ -16,12 +16,13 @@ OUT=${OUT:-dist/kaggle_bundle}
 HTB=${HTB:-htb}
 PY=${PY:-python}
 NOISE_FRAC=${NOISE_FRAC:-0.3}
+NOISE_STYLE=${NOISE_STYLE:-chat}   # chat: shortcuts; phone: also typos, autocorrect, run-together words
 TMP="$OUT/.tmp"
 
 rm -rf "$OUT" && mkdir -p "$TMP"
 $HTB export-sft --examples "$SPLITS/train.jsonl" --out "$TMP/ours.jsonl" --vary-tools
 $HTB noisify --examples "$SPLITS/train.jsonl" --out "$TMP/noisy_examples.jsonl" --mode copies \
-    --frac "$NOISE_FRAC" --seed 1
+    --frac "$NOISE_FRAC" --style "$NOISE_STYLE" --seed 1
 $HTB export-sft --examples "$TMP/noisy_examples.jsonl" --out "$TMP/noisy.jsonl" --vary-tools --seed 1
 parts=("$TMP/ours.jsonl" "$TMP/noisy.jsonl")
 if [ -n "$EXT" ]; then

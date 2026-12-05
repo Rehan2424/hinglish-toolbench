@@ -18,6 +18,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--bundle", default="hinglish-toolbench-bundle", help="Kaggle dataset name")
 ap.add_argument("--results", default="hinglish-toolbench-results", help="Hugging Face dataset repo name")
 ap.add_argument("--budget-min", type=int, default=240, help="training time budget per model")
+ap.add_argument("--no-zero-shot", action="store_true", help="skip base-model predictions")
 ap.add_argument("--out", default=str(HERE / "kaggle_finetune.ipynb"))
 ARGS = ap.parse_args()
 cells = []
@@ -25,7 +26,8 @@ cells = []
 
 def fill(text):
     return (text.replace("__BUNDLE__", ARGS.bundle).replace("__RESULTS__", ARGS.results)
-            .replace("__BUDGET__", str(ARGS.budget_min)))
+            .replace("__BUDGET__", str(ARGS.budget_min))
+            .replace("__ZERO_SHOT__", str(not ARGS.no_zero_shot)))
 
 
 def md(text):
@@ -79,7 +81,7 @@ WORK = '/kaggle/working'
 SCRIPTS = f'{WORK}/scripts'          # written by the %%writefile cells below
 MODELS = ['Qwen/Qwen3-1.7B', 'Qwen/Qwen3-0.6B']
 TRAIN_BUDGET_MIN = __BUDGET__  # per model; epochs/examples are lowered to fit
-ZERO_SHOT = True                     # base-model predictions, run after the fine-tuned ones
+ZERO_SHOT = __ZERO_SHOT__  # base-model predictions, run after the fine-tuned ones
 HF_USER = 'Rehan2424'
 RESULTS_REPO = f'{HF_USER}/__RESULTS__'
 os.makedirs(SCRIPTS, exist_ok=True)
