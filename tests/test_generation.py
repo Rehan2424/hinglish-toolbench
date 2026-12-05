@@ -173,3 +173,33 @@ def test_generate_and_verify_end_to_end(tmp_path):
         assert stats["ok"] == 1
         row = next(read_jsonl(vout))
         assert row["meta"]["verified_by"] == "good" and len(row["meta"]["verify_attempts"]) == 2
+
+
+def test_imitation_prompt_shows_the_writers_messages_and_drops_generic_style():
+    s = next(x for x in build_scenarios(40, seed=5) if x.script == "roman" and x.style)
+    lines = ["Kal subj 8bje ki cab book ker do", "Mera 1000 rs dollar me convert ker do jaladi se"]
+    prompt = build_teacher_prompt(s, lines, imitate=True)
+    assert "way this particular person types" in prompt and all(line in prompt for line in lines)
+    assert "Style: " not in prompt and "For tone only" not in prompt
+    assert "For tone only" in build_teacher_prompt(s, lines)
+
+
+def test_imitation_samples_per_scenario_and_is_reproducible(tmp_path):
+    class Echo:
+        def __init__(self):
+            self.prompts = []
+
+        def chat(self, messages, **kw):
+            self.prompts.append(messages[0]["content"])
+            return '{"user": "kal ka alarm laga do"}'
+
+    pool = [f"style message number {i}" for i in range(12)]
+    scenarios = [s for s in build_scenarios(30, seed=7) if s.category == "single"][:4]
+    shown = []
+    for run in range(2):
+        teacher = Echo()
+        generate(scenarios, teacher, tmp_path / f"g{run}.jsonl", tmp_path / f"r{run}.jsonl",
+                 workers=1, imitate=pool, imitate_k=3)
+        shown.append(sorted({line for p in teacher.prompts for line in pool if line in p}))
+    assert shown[0] == shown[1]            # the same scenario ids show the same examples
+    assert 3 < len(shown[0]) <= 12         # different scenarios see different samples

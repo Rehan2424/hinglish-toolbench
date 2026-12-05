@@ -73,9 +73,16 @@ def cmd_generate(args: argparse.Namespace) -> None:
     scenarios = [Scenario.model_validate(r) for r in read_jsonl(args.scenarios)]
     if args.limit:
         scenarios = scenarios[: args.limit]
+    imitate = None
+    if args.imitate and args.imitate.endswith(".txt"):     # one message per line
+        imitate = [ln.strip() for ln in Path(args.imitate).read_text(encoding="utf-8").splitlines()
+                   if ln.strip()]
+    elif args.imitate:
+        imitate = [ex.messages[0].content for ex in _load_examples(args.imitate)]
     stats = generate(scenarios, _client(args), args.out, args.rejects, workers=args.workers,
                      temperature=args.temperature,
                      style_examples=_style_examples(args.style_examples),
+                     imitate=imitate, imitate_k=args.imitate_k,
                      teacher_name=f"{args.provider}/{args.model}")
     print(dict(stats))
 
@@ -321,6 +328,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--temperature", type=float, default=0.9)
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--style-examples", default="data/seed/examples.jsonl")
+    p.add_argument("--imitate", default=None,
+                   help="examples file with one real writer's messages; the teacher copies their "
+                        "typing habits (several are shown per request, sampled per scenario)")
+    p.add_argument("--imitate-k", type=int, default=5)
     _add_model_args(p)
     p.set_defaults(fn=cmd_generate)
 

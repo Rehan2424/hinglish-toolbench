@@ -374,4 +374,13 @@ OUT_OF_SCOPE: list[tuple[str, bool]] = [
     ("asks how UPI payments work in general", True),
     ("asks what the full form of PNR is", True),
     ("asks whether train or flight is better between two cities; wants advice, not a search", True),
+    # everyday requests real users make that the app's features do not cover
+    ("asks to book a bus ticket (a Volvo or sleeper bus) to another city", True),
+    ("asks to book a doctor's appointment or find the best doctor for a problem", True),
+    ("asks to find a flat or house on rent within a budget", True),
+    ("asks to find a temple or a place of worship nearby", True),
+    ("asks to buy a book, an umbrella or another product online", True),
+    ("asks how to cook a dish at home", False),
+    ("asks the assistant to tell a family member something on their behalf", True),
+    ("asks to pay a shopkeeper or hotel at the counter in cash or dollars", True),
 ]

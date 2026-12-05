@@ -8,6 +8,7 @@ restarted.
 from __future__ import annotations
 
 import json
+import random
 import re
 import sys
 import time
@@ -146,12 +147,20 @@ def assemble(scenario: Scenario, obj: Any) -> Example:
 def generate(scenarios: Iterable[Scenario], teacher: Chat, out_path: str | Path,
              reject_path: str | Path, *, workers: int = 4, temperature: float = 0.9,
              style_examples: dict[str, list[str]] | None = None,
+             imitate: list[str] | None = None, imitate_k: int = 5,
              teacher_name: str = "") -> Counter:
+    """``imitate``: one real writer's messages. Each request shows ``imitate_k`` of them,
+    sampled per scenario (seeded by its id, so reruns build the same prompt), and the
+    teacher copies that writer's typing habits."""
     done = existing_ids(out_path, reject_path)
     todo = [s for s in scenarios if s.id not in done]
 
     def work(s: Scenario) -> tuple[str, dict]:
-        prompt = build_teacher_prompt(s, (style_examples or {}).get(s.script))
+        if imitate:
+            sample = random.Random(s.id).sample(imitate, min(imitate_k, len(imitate)))
+            prompt = build_teacher_prompt(s, sample, imitate=True)
+        else:
+            prompt = build_teacher_prompt(s, (style_examples or {}).get(s.script))
         raw = teacher.chat([{"role": "user", "content": prompt}], temperature=temperature,
                            max_tokens=1500)
         try:
@@ -169,6 +178,8 @@ def generate(scenarios: Iterable[Scenario], teacher: Chat, out_path: str | Path,
         if reason:
             return "lint_fail", {"id": s.id, "reason": reason, "example": ex.model_dump()}
         ex.meta["teacher"] = teacher_name
+        if imitate:
+            ex.meta["imitated"] = True
         return "ok", ex.model_dump()
 
     return _run(todo, work, out_path, reject_path, workers, "generate")

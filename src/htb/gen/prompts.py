@@ -86,17 +86,33 @@ def _hints(s: Scenario) -> str:
     return "\n".join(out)
 
 
-def build_teacher_prompt(s: Scenario, style_examples: list[str] | None = None) -> str:
+IMITATE_HEADER = """
+Write it the way this particular person types. Some of their real messages:
+{lines}
+Copy their typing habits, including the mistakes: their misspellings, words run together
+or split oddly, a stray full stop before a word, odd capitals, how they mix English and
+Hindi, how they say please or ask for speed. A phone keyboard user does not write clean
+sentences. Do not copy their topics, names or details. Every listed detail must still be
+recognisable to a careful reader.
+"""
+
+
+def build_teacher_prompt(s: Scenario, style_examples: list[str] | None = None,
+                         imitate: bool = False) -> str:
+    """``imitate``: ``style_examples`` are one real writer's messages and the teacher
+    copies that writer's typing habits (otherwise they only set the tone)."""
     dt = s.context.dt
     style = ""
-    if s.style:
+    if s.style and not imitate:
         styles = list(s.style)
         if s.script == "devanagari":  # roman short forms ("kr do", "plz") fight the script
             styles = [("casual texting: informal, short, little punctuation"
                        if st.startswith("casual") else st) for st in styles]
         style = "Style: " + "; ".join(styles) + "\n"
     examples = ""
-    if style_examples:
+    if style_examples and imitate:
+        examples = IMITATE_HEADER.format(lines="\n".join(f"- {e}" for e in style_examples))
+    elif style_examples:
         examples = ("\nFor tone only, real-sounding messages look like:\n"
                     + "\n".join(f"- {e}" for e in style_examples) + "\n")
     fmt = OUTPUT_FORMATS["multi_turn" if s.category == "multi_turn" else "one_turn"]
