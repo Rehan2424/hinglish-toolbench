@@ -92,8 +92,9 @@ result = read_reply(raw)  # action, validated tool_calls, errors
 - **Base:** Qwen3-1.7B. LoRA r=16, alpha 32, dropout 0.05, learning rate 2e-4, 1.7 epochs,
   fp16 on a Kaggle T4 (148 minutes).
 - **Data (4,214 rows):** 2,245 synthetic examples whose labels are sampled first and then
-  phrased by a teacher model (1,338 in mixed styles and 907 in the typing style of one real
-  writer, whose own messages are not in any test set), 669 copies with phone-style typos,
+  phrased by a teacher model (1,338 in mixed styles and 907 in the typing style of one of
+  the two real-user writers; the 8 messages it was shown are excluded from the real-user
+  test, and the other writer's gain was larger), 669 copies with phone-style typos,
   850 rows from Hinglish-TOP (Apache-2.0) and 450 from xLAM function-calling-60k (CC-BY-4.0).
 - Merged into the base model and quantized with llama.cpp.
 

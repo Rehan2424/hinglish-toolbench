@@ -16,13 +16,23 @@ An assistant has to turn that into a structured call:
 
 Large hosted models do this reasonably well, but they are expensive per request, need a network connection, and send user data to a third party. Small open models are cheap and private, but they struggle with code-mixed input: *kal* means tomorrow or yesterday depending on context, *saade 7* is 7:30, *dedh hazaar* is 1,500, and the same sentence can arrive in Latin or Devanagari script.
 
-This project has three parts:
+This project has four parts:
 
 1. **A benchmark** for Hinglish tool calling: 17 tools across banking, travel, food, productivity and utilities; five task types; a test set of 703 examples [human-verified: pending].
 2. **A label-first synthetic data pipeline** that produces training data with correct-by-construction labels.
 3. **A distilled small model**, fine-tuned with LoRA and quantized for CPU inference, compared against hosted APIs on accuracy, latency and cost.
+4. **Deployment and operations:** a model that runs offline on a laptop CPU and inside a browser tab, an HTTP API with metrics, an MCP server, and a release process (data versioning, a statistical release gate, a model registry, CI/CD).
 
-> **Status:** benchmark, data pipeline, fine-tuned models and serving are complete. A LoRA-tuned Qwen3-1.7B reaches 73.7% task accuracy (76.1% with a calendar in the prompt), against 80.4% for Gemma 4 26B. It runs on a laptop CPU with no loss in 8-bit ([Results](#results)). Next: a test set of requests from real users, final test-set review and dataset release (see [Roadmap](#roadmap)).
+| | Qwen3-1.7B + LoRA (v3, this project) | Gemma 4 26B (hosted) |
+|---|---|---|
+| Benchmark test set (703) | **78.9** | 80.4 |
+| Real users' messages (72, typos included) | **52.8** | 48.6 |
+| Calls a tool when it should ask or decline | **3.0%** | 7.1% |
+| Runs on | a laptop CPU, or your browser | Google's servers |
+
+**Try it:** [in-browser demo](https://huggingface.co/spaces/Rehan2424/hinglish-toolbench) (the model runs on your device: a 1.8 GB download, best on a laptop or desktop) · **Model:** [GGUF + LoRA on Hugging Face](https://huggingface.co/Rehan2424/hinglish-toolbench-qwen3-1.7b-GGUF)
+
+> **Status:** benchmark, data pipeline, three model versions, serving and release tooling are complete. The current release (v3) adds training data written in a real user's typing style: +5.2 points on the test set over v1 and +12.5 on real users' messages, both significant ([Results](#results)). Next: the final manual review of the test set and the dataset release (see [Roadmap](#roadmap)).
 
 ---
 
@@ -104,27 +114,29 @@ Results are reported overall, by category, by script, and **by Hinglish phenomen
 
 ## Results
 
-All numbers are on the 703-example test set [human-verified: pending]; they will be recomputed once the review is final. Task accuracy counts an example as correct only if the action, every tool name and every argument match.
+All numbers are on the 703-example test set [human-verified: pending]; they will be recomputed once the review is final. Task accuracy counts an example as correct only if the action, every tool name and every argument match. v1 is the first release; v3, the current release, adds training data in a real writer's typing style ([details](#v3-training-data-in-a-real-writers-typing-style)).
 
 | Model | Size | Runs on | Task accuracy (95% CI) | Arg F1 | False calls | Latency p50 |
 |---|---|---|---|---|---|---|
 | Qwen3-0.6B, zero-shot | 0.6B | T4 GPU | 13.9 (11.5–16.5) | 27.6 | 75.1 | 0.9 s ᵃ |
 | Qwen3-1.7B, zero-shot | 1.7B | T4 GPU | 29.0 (25.8–32.3) | 50.1 | 57.4 | 1.4 s ᵃ |
-| **Qwen3-0.6B + LoRA (this project)** | 0.6B | T4 GPU | 59.5 (55.8–63.2) | 74.7 | 26.0 | 1.0 s ᵃ |
-| **Qwen3-1.7B + LoRA (this project)** | 1.7B | T4 GPU | **73.7 (70.3–76.8)** | 84.4 | 13.6 | 1.3 s ᵃ |
-| **Qwen3-1.7B + LoRA, 8-bit GGUF (Q8_0)** | 1.8 GB file | laptop CPU ᵇ | 73.4 (70.3–76.5) | 84.6 | 10.7 | 9.6 s |
-| **Qwen3-1.7B + LoRA, 4-bit GGUF (Q4_K_M)** | 1.1 GB file | laptop CPU ᵇ | 69.7 (66.1–72.8) | 80.6 | 17.2 | 6.7 s |
+| Qwen3-0.6B + LoRA v1 | 0.6B | T4 GPU | 59.5 (55.8–63.2) | 74.7 | 26.0 | 1.0 s ᵃ |
+| Qwen3-1.7B + LoRA v1 | 1.7B | T4 GPU | 73.7 (70.3–76.8) | 84.4 | 13.6 | 1.3 s ᵃ |
+| Qwen3-1.7B + LoRA v1, 8-bit GGUF (Q8_0) | 1.8 GB file | laptop CPU ᵇ | 73.4 (70.3–76.5) | 84.6 | 10.7 | 9.6 s |
+| Qwen3-1.7B + LoRA v1, 4-bit GGUF (Q4_K_M) | 1.1 GB file | laptop CPU ᵇ | 69.7 (66.1–72.8) | 80.6 | 17.2 | 6.7 s |
+| **Qwen3-0.6B + LoRA v3** | 0.6B | T4 GPU | 68.8 (65.4–72.3) | 80.3 | 8.3 | 1.0 s ᵃ |
+| **Qwen3-1.7B + LoRA v3 (current release)** | 1.7B | T4 GPU | **78.9 (75.8–81.9)** | 88.2 | **3.0** | 1.3 s ᵃ |
 | Gemma 4 26B | 26B | Google API | 80.4 (77.2–83.2) | 92.2 | 7.1 | 15.9 s ᶜ |
 
 ᵃ Batched inference (8 per batch), time per example. ᵇ Intel i7-1065G7 (4 cores, 2019), llama.cpp, one request at a time. ᶜ Free tier, including network and queueing.
 False calls: share of examples that should get a clarifying question or a plain reply where the model called a tool anyway.
 
-**On a laptop CPU**, the 8-bit file keeps full accuracy (73.4 vs 73.7) and answers in 9.6 s at the median.
+**On a laptop CPU** (measured on v1), the 8-bit file keeps full accuracy (73.4 vs 73.7) and answers in 9.6 s at the median.
 - **4-bit:** about 30% faster (6.7 s median, 10.7 s at the 90th percentile), but costs 4 points (69.7). Most of the changes are small: an optional argument dropped, a time off by 30 minutes.
 - **Where the time goes (4-bit):** about 2 s is reading the request-specific end of the prompt, because llama.cpp caches the shared instructions and tool list. The other ~5 s is writing about 45 output tokens at ~10 tokens/s.
 - **Which to use:** 8-bit when accuracy matters, 4-bit on low-memory devices.
 
-On the 229 examples that every model, including the earlier llama.cpp baselines, answered:
+On the 229 examples that every model, including the earlier llama.cpp baselines, answered (fine-tunes: v1):
 
 | Model | Task accuracy (95% CI) |
 |---|---|
@@ -137,7 +149,7 @@ On the 229 examples that every model, including the earlier llama.cpp baselines,
 
 Gemma 4 and gpt-oss are siblings of two of the verifier models, so their scores may be optimistic (see [Limitations](#limitations)).
 
-**What fine-tuning fixed, and what it did not.** Fine-tuning taught the output format and tool choice: 100% of outputs parse, the right tools are picked 95% of the time, and no tool is ever invented. What remains hard is resolving spoken dates and times. Of the 1.7B model's 185 errors, 69 are wrong only in a date or time argument.
+**What fine-tuning fixed, and what it did not** (measured on v1). Fine-tuning taught the output format and tool choice: 100% of outputs parse, the right tools are picked 95% of the time, and no tool is ever invented. What remains hard is resolving spoken dates and times. Of the 1.7B model's 185 errors, 69 are wrong only in a date or time argument.
 
 | Phenomenon | n | 0.6B zero-shot | 0.6B + LoRA | 1.7B + LoRA | Gemma 4 26B |
 |---|---|---|---|---|---|
@@ -149,7 +161,7 @@ Gemma 4 and gpt-oss are siblings of two of the verifier models, so their scores 
 | implicit city (the user's own) | 36 | 0.0 | 52.8 | 69.4 | 52.8 |
 | colloquial city name (*Bombay*, *Dilli*) | 11 | 9.1 | 36.4 | 54.5 | 72.7 |
 
-By task type, the 1.7B model is strongest on single calls (74.9%), declining out-of-scope requests (92.3%) and multi-turn clarification (72.2%), and weakest on parallel calls (55.2%). By script: Latin-script Hinglish 76.7%, English 73.2%, Devanagari 63.7%.
+By task type, the 1.7B model is strongest on single calls (74.8%), declining out-of-scope requests (92.3%) and multi-turn clarification (72.2%), and weakest on parallel calls (55.2%). By script: Latin-script Hinglish 76.7%, English 73.2%, Devanagari 63.7%.
 
 **Robustness to chat-style spelling** (*nhi*, *kro*, *plz*). On the 317 test messages that the noise injector changed, accuracy drops by 2.2 points for the 1.7B model (77.6 → 75.4) and 3.5 points for the 0.6B model (59.3 → 55.8).
 
@@ -200,9 +212,55 @@ Everything else is identical: the same 2,803 training examples and the same test
 
 v1 stays the default prompt, so every number above it in this README is reproducible.
 
+### Real users' messages
+
+The synthetic test covers the targeted phenomena, but not how people really type. Two volunteers, native Hinglish speakers living in Jaipur, wrote requests in their own words on their phones (WhatsApp and a notes app), for situations from a list of everyday tasks; 80 of them are app requests [labels: review pending]. Eight of one writer's messages were used as style examples for v3's training data (next section), so they are left out, which leaves 72. The messages are not released, for privacy; only the results are.
+
+They are much harder than the synthetic test: misspellings and autocorrect, several requests in one message, details left out without saying so, and paraphrases the generator never produced. Models run as 8-bit GGUFs on a laptop CPU; Gemma through its API.
+
+| Model | All 72 | Writer A (49) ᵃ | Writer B (23) ᵇ |
+|---|---|---|---|
+| Qwen3-1.7B, zero-shot | 18.1 | 20.4 | 13.0 |
+| Qwen3-1.7B + LoRA v1 | 40.3 | 40.8 | 39.1 |
+| Qwen3-1.7B + LoRA v2 (calendar prompt) | 37.5 | 42.9 | 26.1 |
+| **Qwen3-1.7B + LoRA v3** | **52.8** | 46.9 | **65.2** |
+| Qwen3-1.7B + LoRA v3, 4-bit | 44.4 | 49.0 | 34.8 |
+| Qwen3-0.6B + LoRA v3 | 30.6 | 36.7 | 17.4 |
+| Gemma 4 26B | 48.6 | 55.1 | 34.8 |
+
+ᵃ The writer whose typing style v3's new training data imitates. ᵇ A writer the generator never saw.
+
+- **v3 is the best model on real messages**, ahead of the 26B hosted model (52.8 vs 48.6, not significant at n = 72), and clearly ahead of v1: it fixes 11 messages and breaks 2 (exact McNemar p = 0.02).
+- **The gain is largest for the writer who was not imitated**: 6 fixed, none broken (p = 0.03). Copying one person's typing habits taught something general about phone-typed requests, rather than one person's quirks.
+- **Real text punishes compression and size.** 4-bit costs 8 points here (1 point on the synthetic test), and the 0.6B model, at 68.8 on the synthetic test, falls to 30.6. The 8-bit 1.7B is the model to ship.
+- **The calendar prompt (v2) did not transfer** to real messages (37.5), unlike on the synthetic date questions.
+- **Remaining errors:** wrong argument values (13 of 34), asking when everything needed was given (9), and guessing a missing detail instead of asking (4, down from 9 for v1).
+
+### v3: training data in a real writer's typing style
+
+v1's mistakes on real messages came from typos and autocorrect, and from guessing missing details instead of asking. v3 changes only the training data; the prompt (v1) and the test sets stay the same.
+
+- **907 new verified examples** written by the teacher model in one real writer's typing style: for each scenario it sees five of her messages and copies her habits, including misspellings, run-together words and stray full stops (`htb generate --imitate`). The scenarios lean towards follow-up questions (30%) and requests to decline (15%), including everyday out-of-scope requests such as booking a doctor or a bus.
+- **Phone-style noise:** an extra copy of 30% of the training examples with spelling variants, autocorrect look-alikes and run-together words (`htb noisify --style phone`).
+- 4,214 training rows in total; 1.7 epochs within the same Kaggle time budget.
+
+| Qwen3-1.7B + LoRA | v1 | v3 | |
+|---|---|---|---|
+| Benchmark test set (703) | 73.7 | **78.9** | +64 fixed / −27 broken, p = 0.0001 |
+| Follow-up questions (`clarify`, 78) | 71.8 | **91.0** | p = 0.0003 |
+| False calls | 13.6% | **3.0%** | |
+| Messages with typos (317) | 75.4 | **82.0** | |
+| Hinglish-FC (674), asks a follow-up when needed | 54.4, 8/53 | 56.7, **19/53** | |
+| Real users (72) | 40.3 | **52.8** | p = 0.02 |
+
+The 0.6B model gains even more on the test set (59.5 → 68.8, p < 0.0001), but not on real messages (above). Halfway through training, the 1.7B model over-corrected and asked follow-up questions even when nothing was missing; by the end of training this had settled.
+
+v3 replaced v1 only after passing the [release gate](#operations): better overall, and no significant drop in any category or script ([record](reports/releases/qwen3-1.7b-v3.json)).
+
 ## Limitations
 
-- The messages are synthetic: an LLM wrote them from controlled hints. They cover the targeted Hinglish phenomena reliably, but are cleaner than real chat or speech-to-text input.
+- The test-set messages are synthetic: an LLM wrote them from controlled hints. They cover the targeted Hinglish phenomena reliably, but are cleaner than real chat input. On real users' messages every model scores far lower (52.8 for the best one).
+- The real-user set is small: 72 messages from two writers in one city. Only large differences are significant, and other regions and age groups may type differently.
 - Every example passed a round-trip check by one of the verifier models (Gemma 4 31B, gpt-oss-120b, Qwen3.8-27B), so those models are flagged as optimistic in the results. Test candidates that all verifiers rejected were still hand-reviewed, which reduces this bias.
 - One annotator reviewed the test set [human-verified: pending]. Examples the primary verifier confirmed and that fell outside the random audit rely on that verification; the audit measures its error rate [audit error rate: pending].
 
@@ -292,8 +350,8 @@ The model only *proposes* actions. Every call is validated against the tool sche
 pip install -e ".[serve]"
 
 # the small model on CPU, through llama.cpp's OpenAI-compatible server
-llama-server -hf <user>/<repo>:Q4_K_M --port 8080 --jinja
-htb serve --provider local --model qwen3-1.7b-lora \
+llama-server -hf Rehan2424/hinglish-toolbench-qwen3-1.7b-GGUF:Q8_0 --port 8080 --jinja -np 1
+htb serve --provider local --model qwen3-1.7b-lora-v3 \
     --extra '{"chat_template_kwargs": {"enable_thinking": false}}'
 # or any hosted model
 htb serve --provider groq --model openai/gpt-oss-20b
@@ -312,9 +370,51 @@ curl -s localhost:8000/api/chat -H 'Content-Type: application/json' \
  "executions": [{"tool": "transfer_money", "summary": "Sent ₹1,500 to Priya via UPI. Ref UPI…"}]}
 ```
 
+**Monitoring.** `GET /metrics` serves Prometheus metrics: requests by action, proposed calls by tool and validity, backend errors, and a latency histogram. `GET /api/stats` gives the same as JSON (with median and 90th-percentile latency), and the demo page shows it. Only counts and timings are kept, never message text.
+
 **MCP.** `htb mcp` exposes the model as an [MCP](https://modelcontextprotocol.io) server over stdio, with an `understand_request` tool and the tool schemas as a resource. An agent can then hand Hinglish requests to the small local model and get validated calls back.
 
-**Docker.** `deploy/Dockerfile` bundles llama.cpp and the API in one CPU-only image, which can also run as a Hugging Face Docker Space.
+**Docker.** `deploy/Dockerfile` bundles a pinned llama.cpp server and the API in one CPU-only image (`docker run -p 7860:7860 -e MODEL_HF=Rehan2424/hinglish-toolbench-qwen3-1.7b-GGUF:Q8_0 …`). `scripts/deploy_space.py` deploys it as a Hugging Face Docker Space, which needs a paid plan.
+
+### In the browser
+
+The [live demo](https://huggingface.co/spaces/Rehan2424/hinglish-toolbench) needs no server. Everything runs in the visitor's browser tab:
+
+- the model: llama.cpp compiled to WebAssembly ([wllama](https://github.com/ngxson/wllama), pinned and checked against the npm registry's hash) loads the 8-bit GGUF from the Hub, on the GPU through WebGPU when available, otherwise on the CPU threads;
+- the logic: [Pyodide](https://pyodide.org) runs this package itself, so the prompt, the parser, the schema validation and the mock tools are the same code as the benchmark and the HTTP service (`htb.web_api`, built on `assistant.build_prompt` and `assistant.read_reply`).
+
+Nothing the visitor types leaves the device. `scripts/build_web.py` builds the site from `web/`, serves it locally with the cross-origin isolation headers that multi-threaded WebAssembly needs, and deploys it as a free static Space. `?test=1` runs a self-test that a headless browser can drive.
+
+Measured on the same 2019 laptop as above (Chrome, 4 threads; WebGPU failed on its integrated GPU, so the page fell back to the CPU):
+
+- **Nearly the same answers as native llama.cpp:** over two runs of the 9 example requests, 17 of 18 raw outputs were byte-identical to `llama-server` with the same GGUF. The other was a close call tipped the other way (a departure time of 07:30 instead of 07:00); WebAssembly and native kernels do not round in exactly the same way.
+- **Speed:** 8–31 s per answer, about 2.5 times native llama.cpp on the same machine (4–12 s).
+- **First load:** reading the fixed instructions and tool schemas (1,662 tokens) takes 3.5 minutes on this CPU. So the page saves that work once (`?export_state=1`: llama.cpp's KV cache, 191 MB, stored next to the model on the Hub), and a visitor downloads it instead; the page is then ready about 5 s after the model loads. The model (1.8 GB, 15 minutes on the connection used here) is kept by the browser for later visits.
+- **Before anything is downloaded**, the example buttons show answers the page recorded in its self-test, mistakes included: for example, it asks what time to set the alarm for in *kl sbh 6bje ka alarm lga do plz*.
+
+## Operations
+
+How a model gets from training data to the demo, and how a new version is allowed to replace the old one:
+
+| Stage | What is recorded or checked | Where |
+|---|---|---|
+| Data | every training bundle gets a manifest: sha256 and row count per file, git commit, noise settings | `scripts/make_kaggle_bundle.sh` → `MANIFEST.json` |
+| Training | time-budgeted, resumable runs; checkpoints synced to a private Hub repo every 10 minutes; a training summary per run | `training/`, `train_summary.json` |
+| Evaluation | test set, typo copies, Hinglish-FC and the real-user set, with confidence intervals | `htb compare`, `htb eval-external` |
+| Release gate | the candidate must not be significantly worse than the current release overall, in any category or script (paired exact McNemar), or on real users; parse rate ≥ 99%. Exit code 1 blocks the release | `scripts/release_gate.py` → `reports/releases/` |
+| Registry | one record per model version: data hash, hyperparameters, file hashes, scores, gate result | `scripts/register_model.py` → `reports/registry.json` |
+| Publishing | GGUFs, adapter and model card in one commit per release, tagged (`v3`), so older versions stay downloadable | `scripts/publish_model.py` |
+| CI/CD | lint and tests on Python 3.10–3.12 and a build of the browser demo on every push; publishing a GitHub release redeploys the demo | `.github/workflows/` |
+| Monitoring | Prometheus metrics and a stats endpoint on the HTTP service | `src/htb/monitoring.py` |
+
+The registry today (`python scripts/register_model.py --table`; task accuracy, real users on the 8-bit GGUF):
+
+| Model | Prompt | Training rows | Test (703) | Typo copies (317) | Real users (72) | Release gate |
+|---|---|---|---|---|---|---|
+| qwen3-1.7b-v1 | v1 | 2,803 | 73.7 | 75.4 | 40.3 | (first release) |
+| qwen3-1.7b-v2 | v2 | 2,803 | 76.1 | 77.3 | 37.5 | pass vs v1; not promoted (lower on real users, superseded by v3) |
+| qwen3-0.6b-v3 | v1 | 4,214 | 68.8 | 69.1 | 30.6 | (small variant) |
+| **qwen3-1.7b-v3** | v1 | 4,214 | **78.9** | **82.0** | **52.8** | **pass** vs v1 |
 
 ## Repository layout
 
@@ -336,14 +436,20 @@ src/htb/
     metrics.py    scoring and reports
     phenomena.py  tags examples by Hinglish phenomenon for sliced results
   llm.py          OpenAI-compatible client with retries and rate limiting
-  assistant.py    live inference: prompt, parse, validate
+  assistant.py    live inference: build_prompt -> any model -> read_reply (parse, validate)
   server.py       FastAPI service and demo page (demo.html)
+  monitoring.py   Prometheus metrics and request stats (no message text)
+  web_api.py      JSON entry points for the in-browser demo (runs in Pyodide)
   mcp_server.py   MCP server
   mock_backend.py fake tool implementations for the demo
+  whatsapp.py     WhatsApp chat export parser (real-user data)
   cli.py          `htb` command
 training/         LoRA fine-tuning, batched inference, Kaggle notebook
-deploy/           CPU Docker image (llama.cpp + API)
-scripts/          pool building, Kaggle bundle
+web/              in-browser demo: page, script, model list
+deploy/           CPU Docker image (llama.cpp + API), Space and model cards
+scripts/          pool building, Kaggle bundle, GGUF export, release gate, registry,
+                  model publishing, demo build and deploy, speech transcription
+reports/          release records and the model registry
 data/seed/        hand-written examples (style references and test fixtures)
 tests/            unit and pipeline tests
 ```
@@ -364,9 +470,11 @@ tests/            unit and pipeline tests
 - [x] FastAPI service, demo page, MCP server
 - [ ] Test set review [human-verified: pending]; publish the dataset with a datasheet
 - [x] Date-resolution study: a two-week calendar in the prompt lifts date/time accuracy from 40.0 to 58.7 (prompt v2)
-- [ ] Real-user test set: requests typed and spoken by real users (collection in progress)
+- [x] Real-user test set: 72 requests typed by two volunteers (spoken requests in progress)
+- [x] v3: training data in a real writer's typing style, phone-style noise (+12.5 points on real users)
+- [x] Release gate, model registry, data manifests, monitoring, CI/CD
+- [x] Model on the Hugging Face Hub; live demo that runs in the browser
 - [ ] Ablations (data size, outside data, noisy copies), several seeds
-- [ ] Docker image with the fine-tuned model, live demo on Hugging Face Spaces
 
 ## License
 

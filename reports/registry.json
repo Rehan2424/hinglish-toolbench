@@ -274,6 +274,8 @@
       "date": "2026-12-06T19:04Z",
       "record": "reports/releases/qwen3-1.7b-v3.json"
     },
-    "note": "current release"
+    "note": "current release",
+    "hub": "Rehan2424/hinglish-toolbench-qwen3-1.7b-GGUF",
+    "hub_revision": "v3"
   }
 }
