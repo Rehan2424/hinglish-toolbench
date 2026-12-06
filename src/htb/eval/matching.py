@@ -85,8 +85,18 @@ def fuzzy_match(gold: str, pred: str) -> bool:
     return any(fuzzy_equal(c, pred) for c in candidates)
 
 
+def canon_words(s: str) -> str:
+    """Replace each word that is a known alias by its canonical form, so free text treats
+    "Call mom" and "Call mummy" (or "Bombay trip" and "Mumbai trip") as the same."""
+    table = _alias_table()
+    return " ".join(table.get(w, w) for w in norm_text(s).split())
+
+
 def fuzzy_equal(a: str, b: str) -> bool:
-    na, nb = norm_text(a), norm_text(b)
+    return _fuzzy_equal(norm_text(a), norm_text(b)) or _fuzzy_equal(canon_words(a), canon_words(b))
+
+
+def _fuzzy_equal(na: str, nb: str) -> bool:
     if na == nb:
         return True
     if token_f1(na, nb) >= TOKEN_F1_THRESHOLD:

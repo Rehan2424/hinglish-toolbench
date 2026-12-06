@@ -84,6 +84,10 @@ def test_entity_aliases():
     ("Take medicine", "take medicines", True),
     ("Call papa", "Call mummy", False),
     ("Pay rent", "Pay electricity bill", False),
+    ("Call mummy", "Call mom", True),  # known aliases inside free text
+    ("Call mummy", "Call maa", True),
+    ("Bombay trip", "Mumbai trip", True),
+    ("Call papa", "Call mom", False),
 ])
 def test_fuzzy(a, b, same):
     assert fuzzy_equal(a, b) is same
