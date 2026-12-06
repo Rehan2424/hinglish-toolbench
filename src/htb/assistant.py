@@ -60,7 +60,39 @@ def _as_model_turn(message: dict[str, str]) -> str:
     return json.dumps({"action": "clarify", "message": content}, ensure_ascii=False)
 
 
+def build_prompt(messages: list[dict[str, str]], *, city: str = "Delhi",
+                 now: str | None = None) -> list[dict[str, str]]:
+    """Chat messages for the model: the benchmark's system prompt, then the conversation
+    so far, which must end with the user's turn."""
+    if not messages or messages[-1].get("role") != "user":
+        raise ValueError("conversation must end with a user message")
+    ctx = Context(now=now or now_ist(), city=city)
+    prompt = [{"role": "system", "content": render_system(ctx)}]
+    prompt += [{"role": m["role"], "content": _as_model_turn(m)} for m in messages]
+    return prompt
+
+
+def read_reply(raw: str, latency_ms: float = 0.0) -> Result:
+    """Parse the model's reply and validate every proposed call against its schema."""
+    pred = parse_prediction(raw)
+    if pred is None:
+        return Result("error", errors=["model output is not a valid response object"],
+                      raw=raw, latency_ms=latency_ms)
+    calls, errors = [], []
+    for call in pred.tool_calls:
+        try:
+            args = canonicalize(call["name"], call["arguments"])
+            calls.append({"name": call["name"], "arguments": args, "valid": True})
+        except ToolCallError as exc:
+            errors.append(f"{call['name']}: {str(exc).splitlines()[0]}")
+            calls.append({**call, "valid": False})
+    return Result(pred.action, calls, pred.message, errors, raw, latency_ms)
+
+
 class Assistant:
+    """``build_prompt`` -> any chat backend -> ``read_reply``. The in-browser demo runs
+    the same two functions in Pyodide around a model running in WebAssembly."""
+
     def __init__(self, backend: ChatBackend, *, max_tokens: int = 512) -> None:
         self.backend = backend
         self.max_tokens = max_tokens
@@ -68,26 +100,7 @@ class Assistant:
     def run(self, messages: list[dict[str, str]], *, city: str = "Delhi",
             now: str | None = None) -> Result:
         """``messages`` is the conversation so far, ending with the user's turn."""
-        if not messages or messages[-1].get("role") != "user":
-            raise ValueError("conversation must end with a user message")
-        ctx = Context(now=now or now_ist(), city=city)
-        prompt = [{"role": "system", "content": render_system(ctx)}]
-        prompt += [{"role": m["role"], "content": _as_model_turn(m)} for m in messages]
-
+        prompt = build_prompt(messages, city=city, now=now)
         start = time.perf_counter()
         raw = self.backend.chat(prompt, temperature=0.0, max_tokens=self.max_tokens)
-        latency = (time.perf_counter() - start) * 1000
-
-        pred = parse_prediction(raw)
-        if pred is None:
-            return Result("error", errors=["model output is not a valid response object"],
-                          raw=raw, latency_ms=latency)
-        calls, errors = [], []
-        for call in pred.tool_calls:
-            try:
-                args = canonicalize(call["name"], call["arguments"])
-                calls.append({"name": call["name"], "arguments": args, "valid": True})
-            except ToolCallError as exc:
-                errors.append(f"{call['name']}: {str(exc).splitlines()[0]}")
-                calls.append({**call, "valid": False})
-        return Result(pred.action, calls, pred.message, errors, raw, latency)
+        return read_reply(raw, (time.perf_counter() - start) * 1000)

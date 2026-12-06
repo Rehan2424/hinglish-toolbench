@@ -74,6 +74,7 @@
         border-radius: 8px; padding: 10px; overflow-x: auto; white-space: pre-wrap; color: var(--ink); }
   .errors { font-size: 13px; color: var(--bad); background: var(--bad-soft); border-radius: 8px; padding: 8px 12px; }
   footer { max-width: 1100px; margin: 0 auto; padding: 0 20px 30px; color: var(--muted); font-size: 13px; }
+  footer a { color: inherit; }
 </style>
 </head>
 <body>
@@ -104,7 +105,13 @@
     <div id="out"><div class="empty">The structured output appears here.</div></div>
   </section>
 </main>
-<footer>The model only proposes actions. Invalid calls are reported and never executed.</footer>
+<footer>
+  The model only proposes actions. Invalid calls are reported and never executed.
+  On a small CPU the first reply can take longer while the shared prompt is cached.
+  <br><span id="stats"></span>
+  · <a href="https://github.com/Rehan2424/hinglish-toolbench">code, data pipeline and results</a>
+  · <a href="/metrics">live metrics</a> · <a href="/docs">API</a>
+</footer>
 <script>
 const EXAMPLES = [
   "kal subah 7 baje ke baad Delhi se Jaipur ki train dikhao, 3AC chahiye",
@@ -112,6 +119,7 @@ const EXAMPLES = [
   "शाम साढ़े 7 बजे मम्मी को कॉल करने का रिमाइंडर लगा दो",
   "balance batao aur Rahul ko 500 bhejo",
   "Amit ko paise bhejne hain",
+  "kl sbh 6bje ka alarm lga do plz",
   "Goa mein hotel book kar do",
   "Book an auto to the railway station",
   "yahan ka mausam kaisa hai?",
@@ -179,6 +187,7 @@ async function send(text) {
   } finally {
     $("send").disabled = false;
     $("input").focus();
+    showStats();
   }
 }
 
@@ -190,6 +199,13 @@ for (const ex of EXAMPLES) {
   b.addEventListener("click", () => send(ex));
   $("chips").appendChild(b);
 }
+function showStats() {
+  fetch("/api/stats").then((r) => r.json()).then((s) => {
+    const p50 = s.latency_s.p50 == null ? "" : `, median ${s.latency_s.p50.toFixed(1)} s`;
+    $("stats").textContent = `${s.requests} requests answered since the last restart${p50}`;
+  }).catch(() => {});
+}
+showStats();
 fetch("/api/meta").then((r) => r.json()).then((m) => {
   $("model").textContent = m.model;
   for (const c of m.cities) {

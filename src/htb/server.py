@@ -6,6 +6,8 @@
 Endpoints:
     POST /api/chat    {"messages": [...], "city": "Delhi", "now": null, "execute": true}
     GET  /api/tools   tool schemas
+    GET  /api/stats   request counts and latency (JSON)
+    GET  /metrics     the same in Prometheus text format
     GET  /health
     GET  /            demo page
 
@@ -19,12 +21,13 @@ from importlib import resources
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from . import mock_backend
 from .assistant import Assistant, ChatBackend
 from .lexicon import CITIES
+from .monitoring import Metrics
 from .tools import TOOLS
 
 
@@ -44,6 +47,7 @@ def create_app(backend: ChatBackend, *, model_name: str = "model") -> FastAPI:
     app = FastAPI(title="Hinglish ToolBench", version="0.1.0",
                   description="Hinglish requests in, validated tool calls out.")
     assistant = Assistant(backend)
+    metrics = Metrics(model_name)
 
     @app.get("/health")
     def health() -> dict:
@@ -65,12 +69,22 @@ def create_app(backend: ChatBackend, *, model_name: str = "model") -> FastAPI:
             result = assistant.run([m.model_dump() for m in req.messages], city=req.city,
                                    now=req.now)
         except Exception as exc:  # backend down, timeout, quota
+            metrics.record_backend_error()
             raise HTTPException(502, f"model backend error: {exc}") from exc
+        metrics.record(result.to_dict())
         executions = []
         if req.execute and result.action == "call":
             executions = [mock_backend.execute(c["name"], c["arguments"])
                           for c in result.tool_calls if c["valid"]]
         return {**result.to_dict(), "executions": executions}
+
+    @app.get("/api/stats")
+    def stats() -> dict:
+        return metrics.stats()
+
+    @app.get("/metrics", response_class=PlainTextResponse)
+    def prometheus() -> str:
+        return metrics.prometheus()
 
     @app.get("/", response_class=HTMLResponse)
     def index() -> str:

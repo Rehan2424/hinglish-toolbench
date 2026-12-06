@@ -90,6 +90,26 @@ def test_http_api():
     bad = client.post("/api/chat", json={"messages": [{"role": "assistant", "content": "x"}]})
     assert bad.status_code == 422
 
+    stats = client.get("/api/stats").json()
+    assert stats["requests"] == 1 and stats["actions"] == {"call": 1}
+    assert stats["invalid_responses"] == 1  # one of the two calls failed validation
+    prom = client.get("/metrics").text
+    assert 'htb_requests_total{action="call"} 1' in prom
+    assert 'htb_tool_calls_total{tool="transfer_money",valid="false"} 1' in prom
+    assert "htb_request_latency_seconds_count 1" in prom
+
+
+def test_metrics_never_store_message_text():
+    from htb.monitoring import Metrics
+
+    m = Metrics("fake")
+    m.record({"action": "clarify", "message": "secret text", "latency_ms": 1200, "ok": True})
+    m.record_backend_error()
+    assert "secret" not in m.prometheus() and "secret" not in json.dumps(m.stats())
+    assert 'htb_request_latency_seconds_bucket{le="1"} 0' in m.prometheus()
+    assert 'htb_request_latency_seconds_bucket{le="2"} 1' in m.prometheus()
+    assert m.stats()["backend_errors"] == 1 and m.stats()["latency_s"]["p50"] == 1.2
+
 
 def test_mcp_server_registers_tools():
     pytest.importorskip("mcp")
@@ -100,3 +120,17 @@ def test_mcp_server_registers_tools():
     server = build_server(Canned(CALL))
     names = {t.name for t in asyncio.run(server.list_tools())}
     assert names == {"understand_request", "run_mock_tool"}
+
+
+def test_web_api_matches_the_server_path():
+    from htb import web_api
+
+    msgs = json.loads(web_api.prompt(json.dumps([{"role": "user", "content": "x"}]), "Pune",
+                                     "2026-11-26T10:00"))
+    assert msgs[0]["role"] == "system" and "User's city: Pune" in msgs[0]["content"]
+    out = json.loads(web_api.answer(CALL, 12.5))
+    assert out["action"] == "call" and out["latency_ms"] == 12.5
+    assert [c["valid"] for c in out["tool_calls"]] == [True, False]
+    assert len(out["executions"]) == 1 and "Priya" in out["executions"][0]["summary"]
+    assert json.loads(web_api.answer("no json here"))["action"] == "error"
+    assert "Delhi" in json.loads(web_api.meta())["cities"]
