@@ -19,6 +19,7 @@ data/**/*.html
 data/generated/
 preds/
 reports/*.json
+!reports/registry.json
 wandb/
 outputs/
 checkpoints/

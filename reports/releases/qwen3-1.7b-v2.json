@@ -1,0 +1,127 @@
+{
+  "candidate": "v2",
+  "baseline": "v1",
+  "passed": true,
+  "date": "2026-12-06T19:14Z",
+  "alpha": 0.05,
+  "checks": [
+    {
+      "set": "test",
+      "slice": "overall",
+      "n": 703,
+      "candidate": 76.1,
+      "baseline": 73.7,
+      "wins": 52,
+      "losses": 35,
+      "p": 0.0857,
+      "status": "pass"
+    },
+    {
+      "set": "test",
+      "slice": "category=irrelevant",
+      "n": 91,
+      "candidate": 95.6,
+      "baseline": 92.3,
+      "wins": 3,
+      "losses": 0,
+      "p": 0.25,
+      "status": "pass"
+    },
+    {
+      "set": "test",
+      "slice": "script=devanagari",
+      "n": 124,
+      "candidate": 69.4,
+      "baseline": 63.7,
+      "wins": 10,
+      "losses": 3,
+      "p": 0.0923,
+      "status": "pass"
+    },
+    {
+      "set": "test",
+      "slice": "category=single",
+      "n": 330,
+      "candidate": 75.8,
+      "baseline": 74.8,
+      "wins": 18,
+      "losses": 15,
+      "p": 0.7283,
+      "status": "pass"
+    },
+    {
+      "set": "test",
+      "slice": "category=clarify",
+      "n": 78,
+      "candidate": 66.7,
+      "baseline": 71.8,
+      "wins": 4,
+      "losses": 8,
+      "p": 0.3877,
+      "status": "pass"
+    },
+    {
+      "set": "test",
+      "slice": "script=roman",
+      "n": 430,
+      "candidate": 78.4,
+      "baseline": 76.7,
+      "wins": 33,
+      "losses": 26,
+      "p": 0.435,
+      "status": "pass"
+    },
+    {
+      "set": "test",
+      "slice": "category=multi_turn",
+      "n": 108,
+      "candidate": 81.5,
+      "baseline": 72.2,
+      "wins": 14,
+      "losses": 4,
+      "p": 0.0309,
+      "status": "pass"
+    },
+    {
+      "set": "test",
+      "slice": "script=english",
+      "n": 149,
+      "candidate": 75.2,
+      "baseline": 73.2,
+      "wins": 9,
+      "losses": 6,
+      "p": 0.6072,
+      "status": "pass"
+    },
+    {
+      "set": "test",
+      "slice": "category=parallel",
+      "n": 96,
+      "candidate": 60.4,
+      "baseline": 55.2,
+      "wins": 13,
+      "losses": 8,
+      "p": 0.3833,
+      "status": "pass"
+    },
+    {
+      "set": "test",
+      "slice": "parse rate",
+      "n": 703,
+      "candidate": 100.0,
+      "baseline": null,
+      "status": "pass"
+    },
+    {
+      "set": "real users",
+      "slice": "overall",
+      "n": 72,
+      "candidate": 37.5,
+      "baseline": 40.3,
+      "wins": 4,
+      "losses": 6,
+      "p": 0.7539,
+      "status": "pass"
+    }
+  ]
+}

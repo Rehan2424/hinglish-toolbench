@@ -1,0 +1,279 @@
+{
+  "qwen3-1.7b-v1": {
+    "base": "Qwen/Qwen3-1.7B",
+    "prompt": "v1",
+    "registered": "2026-12-06T19:07Z",
+    "training": {
+      "epochs": 2.0,
+      "precision": "float16",
+      "train_minutes": 199.1,
+      "eval_loss": 0.04605322331190109,
+      "train_examples": 2803,
+      "dev_examples": 71,
+      "lr": 0.0002,
+      "lora_r": 16,
+      "lora_alpha": 32,
+      "lora_dropout": 0.05,
+      "batch_size": 1,
+      "grad_accum": 16,
+      "max_len": 2560,
+      "seed": 42
+    },
+    "data": {
+      "bundle": "kaggle_bundle",
+      "train_sha256": "0711334ce6b083f275b2456d402af9f65b4f1ad39a9ad349c0a039423a846aa3",
+      "train_rows": 2803
+    },
+    "artifacts": [
+      {
+        "file": "hinglish-toolbench-qwen3-1.7b-Q8_0.gguf",
+        "bytes": 1834426336,
+        "sha256": "a8a2c4346e0e3789b789eec436fede9123ecfe0a5672375199f4e4a64174a07f"
+      },
+      {
+        "file": "hinglish-toolbench-qwen3-1.7b-Q4_K_M.gguf",
+        "bytes": 1107408864,
+        "sha256": "4bfed9a9803cae865fccf4a3019c17cb22d4d05bb5e0245336cc12b195ae48f9"
+      }
+    ],
+    "metrics": {
+      "test": {
+        "n": 703,
+        "task_accuracy": 73.7,
+        "ci95": [
+          70.3,
+          76.8
+        ],
+        "false_call_rate": 13.6
+      },
+      "test_noisy": {
+        "n": 317,
+        "task_accuracy": 75.4,
+        "ci95": [
+          70.7,
+          80.1
+        ],
+        "false_call_rate": 11.3
+      },
+      "real_users_q8": {
+        "n": 72,
+        "task_accuracy": 40.3,
+        "ci95": [
+          29.2,
+          51.4
+        ],
+        "false_call_rate": 25.0
+      }
+    }
+  },
+  "qwen3-1.7b-v2": {
+    "base": "Qwen/Qwen3-1.7B",
+    "prompt": "v1",
+    "registered": "2026-12-06T19:14Z",
+    "training": {
+      "epochs": 1.9,
+      "precision": "float16",
+      "train_minutes": 242.8,
+      "eval_loss": 0.044651515781879425,
+      "train_examples": 2803,
+      "dev_examples": 71,
+      "lr": 0.0002,
+      "lora_r": 16,
+      "lora_alpha": 32,
+      "lora_dropout": 0.05,
+      "batch_size": 1,
+      "grad_accum": 16,
+      "max_len": 2560,
+      "seed": 42
+    },
+    "data": {
+      "bundle": "kaggle_bundle_v2",
+      "train_sha256": "c67a5b766d842f792408038a5d1df7fb553c297faf37a0aa63211017148eeec3",
+      "train_rows": 2803
+    },
+    "artifacts": [
+      {
+        "file": "hinglish-toolbench-qwen3-1.7b-v2-Q8_0.gguf",
+        "bytes": 1834426368,
+        "sha256": "c1224318fe3a8601c828fab15c2bd6747abf6aec9f338e760131781bf92018ad"
+      }
+    ],
+    "metrics": {
+      "test": {
+        "n": 703,
+        "task_accuracy": 76.1,
+        "ci95": [
+          72.8,
+          79.2
+        ],
+        "false_call_rate": 15.4
+      },
+      "test_noisy": {
+        "n": 317,
+        "task_accuracy": 77.3,
+        "ci95": [
+          72.9,
+          81.7
+        ],
+        "false_call_rate": 11.3
+      },
+      "real_users_q8": {
+        "n": 72,
+        "task_accuracy": 37.5,
+        "ci95": [
+          26.4,
+          48.6
+        ],
+        "false_call_rate": 33.3
+      }
+    },
+    "gate": {
+      "baseline": "v1",
+      "passed": true,
+      "date": "2026-12-06T19:14Z",
+      "record": "reports/releases/qwen3-1.7b-v2.json"
+    },
+    "note": "passed the gate; not promoted: lower on real users, superseded by v3"
+  },
+  "qwen3-0.6b-v3": {
+    "base": "Qwen/Qwen3-0.6B",
+    "prompt": "v1",
+    "registered": "2026-12-06T19:08Z",
+    "training": {
+      "epochs": 2.0,
+      "precision": "float16",
+      "train_minutes": 111.7,
+      "eval_loss": 0.04397277534008026,
+      "train_examples": 4214,
+      "dev_examples": 71,
+      "lr": 0.0002,
+      "lora_r": 16,
+      "lora_alpha": 32,
+      "lora_dropout": 0.05,
+      "batch_size": 1,
+      "grad_accum": 16,
+      "max_len": 2560,
+      "seed": 42
+    },
+    "data": {
+      "bundle": "kaggle_bundle_v3",
+      "train_sha256": "414379100eb8c1b2671fadf776e851feeb24d74390d65001f50327cd6fe5cdb0",
+      "train_rows": 4214
+    },
+    "artifacts": [
+      {
+        "file": "hinglish-toolbench-qwen3-0.6b-v3-Q8_0.gguf",
+        "bytes": 639447040,
+        "sha256": "7d9a57dd7fcbfdadfd2588aab1a39f53915b9455b354d763b90b5edf94d2a6c0"
+      },
+      {
+        "file": "hinglish-toolbench-qwen3-0.6b-v3-Q4_K_M.gguf",
+        "bytes": 396704768,
+        "sha256": "19846ad4e007bd380620775105c6be214ad6d8710656b58506aebe4fcda983a6"
+      }
+    ],
+    "metrics": {
+      "test": {
+        "n": 703,
+        "task_accuracy": 68.8,
+        "ci95": [
+          65.4,
+          72.3
+        ],
+        "false_call_rate": 8.3
+      },
+      "test_noisy": {
+        "n": 317,
+        "task_accuracy": 69.1,
+        "ci95": [
+          63.7,
+          73.8
+        ],
+        "false_call_rate": 2.8
+      },
+      "real_users_q8": {
+        "n": 72,
+        "task_accuracy": 30.6,
+        "ci95": [
+          19.4,
+          41.7
+        ],
+        "false_call_rate": 25.0
+      }
+    }
+  },
+  "qwen3-1.7b-v3": {
+    "base": "Qwen/Qwen3-1.7B",
+    "prompt": "v1",
+    "registered": "2026-12-06T19:09Z",
+    "training": {
+      "epochs": 1.7,
+      "precision": "float16",
+      "train_minutes": 147.8,
+      "eval_loss": 0.04003575071692467,
+      "train_examples": 4214,
+      "dev_examples": 71,
+      "lr": 0.0002,
+      "lora_r": 16,
+      "lora_alpha": 32,
+      "lora_dropout": 0.05,
+      "batch_size": 1,
+      "grad_accum": 16,
+      "max_len": 2560,
+      "seed": 42
+    },
+    "data": {
+      "bundle": "kaggle_bundle_v3",
+      "train_sha256": "414379100eb8c1b2671fadf776e851feeb24d74390d65001f50327cd6fe5cdb0",
+      "train_rows": 4214
+    },
+    "artifacts": [
+      {
+        "file": "hinglish-toolbench-qwen3-1.7b-v3-Q8_0.gguf",
+        "bytes": 1834426368,
+        "sha256": "dea0d530d1b0c3d2759227b41fbd93a6a84ffa31c064b119cd2edf50ae14d0ba"
+      },
+      {
+        "file": "hinglish-toolbench-qwen3-1.7b-v3-Q4_K_M.gguf",
+        "bytes": 1107408896,
+        "sha256": "cf91870b5f3d8d8bace84439b149d2bc96cdef33998dcd1105ee4507672675f9"
+      }
+    ],
+    "metrics": {
+      "test": {
+        "n": 703,
+        "task_accuracy": 78.9,
+        "ci95": [
+          75.8,
+          81.9
+        ],
+        "false_call_rate": 3.0
+      },
+      "test_noisy": {
+        "n": 317,
+        "task_accuracy": 82.0,
+        "ci95": [
+          77.9,
+          86.1
+        ],
+        "false_call_rate": 0.0
+      },
+      "real_users_q8": {
+        "n": 72,
+        "task_accuracy": 52.8,
+        "ci95": [
+          40.3,
+          63.9
+        ],
+        "false_call_rate": 11.1
+      }
+    },
+    "gate": {
+      "baseline": "v1",
+      "passed": true,
+      "date": "2026-12-06T19:04Z",
+      "record": "reports/releases/qwen3-1.7b-v3.json"
+    },
+    "note": "current release"
+  }
+}

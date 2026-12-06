@@ -46,5 +46,24 @@ $HTB noisify --examples "$TEST" --out "$TMP/test_noisy_examples.jsonl" --mode ch
 $HTB export-sft --examples "$TMP/test_noisy_examples.jsonl" --out "$OUT/test_noisy.jsonl"
 cp training/common.py training/finetune.py training/predict.py "$OUT/"
 rm -rf "$TMP"
+# Data version: what went into this bundle, so a trained model can be traced to its data.
+$PY - "$OUT" "$SPLITS" "$TEST" "${EXT:-}" "$NOISE_FRAC" "$NOISE_STYLE" <<'EOF'
+import hashlib, json, subprocess, sys
+from datetime import datetime, timezone
+from pathlib import Path
+out, splits, test, ext, frac, style = sys.argv[1:]
+commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+files = {}
+for p in sorted(Path(out).iterdir()):
+    if p.is_file() and p.name != "MANIFEST.json":
+        data = p.read_bytes()
+        files[p.name] = {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data),
+                         **({"rows": data.count(b"\n")} if p.suffix == ".jsonl" else {})}
+manifest = {"created": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "git_commit": commit,
+            "inputs": {"splits": splits, "test": test, "external": ext or None},
+            "noise": {"frac": float(frac), "style": style}, "files": files}
+Path(out, "MANIFEST.json").write_text(json.dumps(manifest, indent=2))
+print("manifest:", {k: v.get("rows") for k, v in files.items() if "rows" in v})
+EOF
 wc -l "$OUT"/*.jsonl
 echo "bundle ready in $OUT; upload it as a Kaggle dataset named hinglish-toolbench-bundle"
