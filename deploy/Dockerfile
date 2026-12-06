@@ -3,7 +3,9 @@
 #
 #   docker build -f deploy/Dockerfile -t hinglish-toolbench .
 #   docker run -p 7860:7860 -e MODEL_HF=<user>/<repo>:Q4_K_M hinglish-toolbench
-FROM ghcr.io/ggml-org/llama.cpp:server
+#
+# The llama.cpp image is pinned so that a rebuild serves the model the same way.
+FROM ghcr.io/ggml-org/llama.cpp:server-b13024
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 python3-venv curl \
