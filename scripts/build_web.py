@@ -50,6 +50,13 @@ sdk: static
 pinned: false
 license: mit
 short_description: Hinglish requests to app actions, in your browser
+models:
+  - Rehan2424/hinglish-toolbench-qwen3-1.7b-GGUF
+tags:
+  - hinglish
+  - tool-calling
+  - webassembly
+  - on-device
 custom_headers:
   cross-origin-embedder-policy: require-corp
   cross-origin-opener-policy: same-origin

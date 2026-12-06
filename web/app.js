@@ -5,6 +5,7 @@
 //              ?test=1 (run the built-in checks and post the results to /__test_results)
 //              ?export_state=1 (save the processed instructions and post them to /__state)
 //              ?no_state=1 (compute the instructions instead of downloading them)
+//              ?now=YYYY-MM-DDTHH:MM (pretend it is this India time; for testing)
 import { Wllama } from "./wllama/index.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,16 +18,19 @@ const EXPORT_STATE = params.get("export_state") === "1";
 const RECORDED = await fetch("examples.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 const ANSWERS = RECORDED.answers || {};
 
+// Each one was answered correctly by llama.cpp at six dates and times of day, and in this
+// page at every time it was tried (scripts/demo_examples.py).
 const EXAMPLES = [
-  "kal subah 7 baje ke baad Delhi se Jaipur ki train dikhao, 3AC chahiye",
   "Priya ko dedh hazaar bhej do, dinner split",
   "शाम साढ़े 7 बजे मम्मी को कॉल करने का रिमाइंडर लगा दो",
   "balance batao aur Rahul ko 500 bhejo",
-  "kl sbh 6bje ka alarm lga do plz",
   "Amit ko paise bhejne hain",
-  "Book an auto to the railway station",
   "yahan ka mausam kaisa hai?",
-  "mandir jaane ka time kya hai",
+  "kal Pune mein baarish hogi kya?",
+  "100 dollar kitne rupaye hote hain?",
+  "aas paas South Indian veg restaurant dikhao",
+  "बिजली का बिल भर दो",
+  "mere liye ek acchi si shayari likh do",
 ];
 
 let api = null;     // htb.web_api, running in Pyodide
@@ -46,6 +50,7 @@ function setStatus(text, sub = "") {
 }
 
 function indiaNow() {
+  if (params.get("now")) return params.get("now");
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -133,7 +138,7 @@ async function restorePrefix(model) {
   }
 }
 
-async function infer(hist, city, maxTokens = 300) {
+async function infer(hist, city, maxTokens = 300, execute = true) {
   const messages = JSON.parse(api.prompt(JSON.stringify(hist), city, indiaNow()));
   const t0 = performance.now();
   const res = await wllama.createChatCompletion({
@@ -141,7 +146,7 @@ async function infer(hist, city, maxTokens = 300) {
     chat_template_kwargs: { enable_thinking: false },
   });
   const raw = res.choices?.[0]?.message?.content ?? "";
-  return JSON.parse(api.answer(raw, performance.now() - t0, true));
+  return JSON.parse(api.answer(raw, performance.now() - t0, execute));
 }
 
 // ---- UI ----
@@ -155,7 +160,8 @@ function addMsg(text, cls) {
   log.scrollTop = log.scrollHeight;
 }
 
-function render(r, note = "") {
+// state: "done" (mock results shown), "pending" (waiting for confirmation) or "cancelled"
+function render(r, note = "", state = "done") {
   const parts = [`<div class="badges"><span class="badge b-${esc(r.action)}">${esc(r.action)}</span>
     <span class="badge b-meta">${(r.latency_ms / 1000).toFixed(1)} s</span></div>`];
   if (note) parts.push(`<div class="note">${esc(note)}</div>`);
@@ -167,7 +173,9 @@ function render(r, note = "") {
     const ex = c.valid ? execs.shift() : null;
     parts.push(`<div class="card"><div class="head"><span>${esc(c.name)}</span>
       ${c.valid ? "" : '<span class="invalid">invalid, not run</span>'}</div>
-      <table>${rows}</table>${ex ? `<div class="result">${esc(ex.summary)}</div>` : ""}</div>`);
+      <table>${rows}</table>${state === "pending" && c.valid ? '<div class="result wait">Waiting for your confirmation</div>'
+        : state === "cancelled" && c.valid ? '<div class="result wait">Cancelled, not run</div>'
+        : ex ? `<div class="result">${esc(ex.summary)}</div>` : ""}</div>`);
   }
   if (r.message) parts.push(`<div>${esc(r.message)}</div>`);
   parts.push(`<details><summary>Raw model output</summary><pre>${esc(r.raw)}</pre></details>`);
@@ -188,12 +196,64 @@ function botReply(r) {
   return r.message || (r.action === "error" ? "Sorry, I couldn't understand that." : "");
 }
 
+// Requests that move money run only after the user confirms them, as a real app would.
+const CONFIRM = new Set(["transfer_money", "pay_bill", "recharge_mobile", "order_food"]);
+const inr = (n) => "₹" + Number(n).toLocaleString("en-IN");
+function describe(c) {
+  const a = c.arguments || {};
+  switch (c.name) {
+    case "transfer_money": return `send ${inr(a.amount)} to ${a.recipient}`;
+    case "pay_bill": return `pay the ${String(a.biller).replace("_", " ")} bill${a.amount ? ` (${inr(a.amount)})` : ""}`;
+    case "recharge_mobile": return `recharge ${a.phone_number} with ${inr(a.amount)}`;
+    case "order_food": return `order from ${a.restaurant}`;
+    default: return c.name;
+  }
+}
+
+let pendingButtons = [];
+function deliver(r, note, run) {
+  // run() returns the result with the mock tools' outputs.
+  for (const b of pendingButtons) b.disabled = true;
+  pendingButtons = [];
+  const money = r.action === "call" ? r.tool_calls.filter((c) => c.valid && CONFIRM.has(c.name)) : [];
+  if (!money.length) {
+    const done = run();
+    render(done, note);
+    addMsg(botReply(done), done.action === "error" ? "bot err" : "bot");
+    return;
+  }
+  render(r, note, "pending");
+  addMsg(`Please confirm: ${money.map(describe).join(" and ")}?`, "bot");
+  const row = document.createElement("div");
+  row.className = "confirm";
+  const yes = document.createElement("button");
+  const no = document.createElement("button");
+  yes.type = no.type = "button";
+  yes.textContent = "Confirm";
+  no.textContent = "Cancel";
+  yes.onclick = () => {
+    yes.disabled = no.disabled = true;
+    const done = run();
+    render(done, note);
+    addMsg(botReply(done), "bot");
+  };
+  no.onclick = () => {
+    yes.disabled = no.disabled = true;
+    render(r, note, "cancelled");
+    addMsg("Cancelled. Nothing was sent or paid.", "bot");
+  };
+  row.append(yes, no);
+  $("log").appendChild(row);
+  $("log").scrollTop = $("log").scrollHeight;
+  pendingButtons = [yes, no];
+}
+
 function showRecorded(text) {
   const { now, result } = ANSWERS[text];
   addMsg(text, "user");
-  addMsg(botReply(result), result.action === "error" ? "bot err" : "bot");
-  render(result, `Recorded answer (asked at ${now.replace("T", " ")} India time, ${RECORDED.device}). `
-    + "Load the model to run your own requests live.");
+  deliver({ ...result, executions: [] },
+          `Recorded answer (asked at ${now.replace("T", " ")} India time, ${RECORDED.device}). `
+          + "Load the model to run your own requests live.", () => result);
 }
 
 async function send(text) {
@@ -209,9 +269,8 @@ async function send(text) {
   setReady(false);
   setStatus("Thinking…", "The model runs on your device, so speed depends on your computer.");
   try {
-    const r = await infer(history, $("city").value);
-    render(r);
-    addMsg(botReply(r), r.action === "error" ? "bot err" : "bot");
+    const r = await infer(history, $("city").value, 300, false);
+    deliver(r, "", () => JSON.parse(api.answer(r.raw, r.latency_ms, true)));
     if (r.action === "clarify") history.push({ role: "assistant", content: r.message || "" });
     else history = [];  // each request is its own conversation
     setStatus("Ready.", `Last answer in ${(r.latency_ms / 1000).toFixed(1)} s.`);

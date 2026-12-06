@@ -3,58 +3,8 @@
  "wllama": "4.0.0",
  "device": "Chrome, CPU, 4 threads",
  "answers": {
-  "kal subah 7 baje ke baad Delhi se Jaipur ki train dikhao, 3AC chahiye": {
-   "now": "2026-12-07T01:05",
-   "result": {
-    "action": "call",
-    "tool_calls": [
-     {
-      "name": "search_trains",
-      "arguments": {
-       "source": "Delhi",
-       "destination": "Jaipur",
-       "date": "2026-12-08",
-       "travel_class": "3A",
-       "depart_after": "07:00"
-      },
-      "valid": true
-     }
-    ],
-    "message": null,
-    "errors": [],
-    "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"search_trains\", \"arguments\": {\"source\": \"Delhi\", \"destination\": \"Jaipur\", \"date\": \"2026-12-08\", \"travel_class\": \"3A\", \"depart_after\": \"07:00\"}}]}",
-    "latency_ms": 31154.195000000298,
-    "ok": true,
-    "executions": [
-     {
-      "tool": "search_trains",
-      "summary": "3 trains Delhi → Jaipur on 2026-12-08",
-      "data": [
-       {
-        "train": "21069 Intercity Express",
-        "departs": "09:45",
-        "class": "3A",
-        "seats": "AVAILABLE 42"
-       },
-       {
-        "train": "17909 Vande Bharat",
-        "departs": "14:15",
-        "class": "3A",
-        "seats": "WL 23"
-       },
-       {
-        "train": "15896 Mail Express",
-        "departs": "17:05",
-        "class": "3A",
-        "seats": "AVAILABLE 8"
-       }
-      ]
-     }
-    ]
-   }
-  },
   "Priya ko dedh hazaar bhej do, dinner split": {
-   "now": "2026-12-07T01:06",
+   "now": "2026-12-07T02:23",
    "result": {
     "action": "call",
     "tool_calls": [
@@ -71,7 +21,7 @@
     "message": null,
     "errors": [],
     "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"transfer_money\", \"arguments\": {\"recipient\": \"Priya\", \"amount\": 1500, \"note\": \"dinner split\"}}]}",
-    "latency_ms": 24106.885000005364,
+    "latency_ms": 27204.429999999702,
     "ok": true,
     "executions": [
      {
@@ -86,7 +36,7 @@
    }
   },
   "शाम साढ़े 7 बजे मम्मी को कॉल करने का रिमाइंडर लगा दो": {
-   "now": "2026-12-07T01:06",
+   "now": "2026-12-07T02:24",
    "result": {
     "action": "call",
     "tool_calls": [
@@ -102,7 +52,7 @@
     "message": null,
     "errors": [],
     "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"set_reminder\", \"arguments\": {\"title\": \"Call mum\", \"remind_at\": \"2026-12-07T19:30\"}}]}",
-    "latency_ms": 30691.984999999404,
+    "latency_ms": 51644.964999996126,
     "ok": true,
     "executions": [
      {
@@ -116,7 +66,7 @@
    }
   },
   "balance batao aur Rahul ko 500 bhejo": {
-   "now": "2026-12-07T01:07",
+   "now": "2026-12-07T02:24",
    "result": {
     "action": "call",
     "tool_calls": [
@@ -137,7 +87,7 @@
     "message": null,
     "errors": [],
     "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"check_balance\", \"arguments\": {\"account\": \"savings\"}}, {\"name\": \"transfer_money\", \"arguments\": {\"recipient\": \"Rahul\", \"amount\": 500}}]}",
-    "latency_ms": 26053.77499999851,
+    "latency_ms": 24785.40000000596,
     "ok": true,
     "executions": [
      {
@@ -158,47 +108,21 @@
     ]
    }
   },
-  "kl sbh 6bje ka alarm lga do plz": {
-   "now": "2026-12-07T01:07",
-   "result": {
-    "action": "clarify",
-    "tool_calls": [],
-    "message": "Alarm kitne baje ka lagana hai?",
-    "errors": [],
-    "raw": "{\"action\": \"clarify\", \"message\": \"Alarm kitne baje ka lagana hai?\"}",
-    "latency_ms": 12177.520000003278,
-    "ok": true,
-    "executions": []
-   }
-  },
   "Amit ko paise bhejne hain": {
-   "now": "2026-12-07T01:07",
+   "now": "2026-12-07T02:25",
    "result": {
     "action": "clarify",
     "tool_calls": [],
     "message": "Kitne paise?",
     "errors": [],
     "raw": "{\"action\": \"clarify\", \"message\": \"Kitne paise?\"}",
-    "latency_ms": 10454.304999999702,
-    "ok": true,
-    "executions": []
-   }
-  },
-  "Book an auto to the railway station": {
-   "now": "2026-12-07T01:07",
-   "result": {
-    "action": "clarify",
-    "tool_calls": [],
-    "message": "Where do you want to go?",
-    "errors": [],
-    "raw": "{\"action\": \"clarify\", \"message\": \"Where do you want to go?\"}",
-    "latency_ms": 10562.234999999404,
+    "latency_ms": 14521.579999998212,
     "ok": true,
     "executions": []
    }
   },
   "yahan ka mausam kaisa hai?": {
-   "now": "2026-12-07T01:08",
+   "now": "2026-12-07T02:25",
    "result": {
     "action": "call",
     "tool_calls": [
@@ -213,7 +137,7 @@
     "message": null,
     "errors": [],
     "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Delhi\"}}]}",
-    "latency_ms": 17690.815000005066,
+    "latency_ms": 15945.804999999702,
     "ok": true,
     "executions": [
      {
@@ -227,15 +151,150 @@
     ]
    }
   },
-  "mandir jaane ka time kya hai": {
-   "now": "2026-12-07T01:08",
+  "kal Pune mein baarish hogi kya?": {
+   "now": "2026-12-07T02:25",
    "result": {
-    "action": "clarify",
-    "tool_calls": [],
-    "message": "Kab yaad dilana hai?",
+    "action": "call",
+    "tool_calls": [
+     {
+      "name": "get_weather",
+      "arguments": {
+       "city": "Pune",
+       "date": "2026-12-08"
+      },
+      "valid": true
+     }
+    ],
+    "message": null,
     "errors": [],
-    "raw": "{\"action\": \"clarify\", \"message\": \"Kab yaad dilana hai?\"}",
-    "latency_ms": 10679.170000001788,
+    "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Pune\", \"date\": \"2026-12-08\"}}]}",
+    "latency_ms": 19482.390000000596,
+    "ok": true,
+    "executions": [
+     {
+      "tool": "get_weather",
+      "summary": "Pune, 2026-12-08: 33°C, light rain",
+      "data": {
+       "temp_c": 33,
+       "sky": "light rain"
+      }
+     }
+    ]
+   }
+  },
+  "100 dollar kitne rupaye hote hain?": {
+   "now": "2026-12-07T02:26",
+   "result": {
+    "action": "call",
+    "tool_calls": [
+     {
+      "name": "convert_currency",
+      "arguments": {
+       "amount": 100,
+       "from_currency": "USD",
+       "to_currency": "INR"
+      },
+      "valid": true
+     }
+    ],
+    "message": null,
+    "errors": [],
+    "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"convert_currency\", \"arguments\": {\"amount\": 100, \"from_currency\": \"USD\", \"to_currency\": \"INR\"}}]}",
+    "latency_ms": 26454.929999999702,
+    "ok": true,
+    "executions": [
+     {
+      "tool": "convert_currency",
+      "summary": "100 USD ≈ 8,800.00 INR (illustrative rate)",
+      "data": {
+       "converted": 8800
+      }
+     }
+    ]
+   }
+  },
+  "aas paas South Indian veg restaurant dikhao": {
+   "now": "2026-12-07T02:26",
+   "result": {
+    "action": "call",
+    "tool_calls": [
+     {
+      "name": "search_restaurants",
+      "arguments": {
+       "cuisine": "south indian",
+       "veg_only": true
+      },
+      "valid": true
+     }
+    ],
+    "message": null,
+    "errors": [],
+    "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"search_restaurants\", \"arguments\": {\"cuisine\": \"south indian\", \"veg_only\": true}}]}",
+    "latency_ms": 17444.35499999672,
+    "ok": true,
+    "executions": [
+     {
+      "tool": "search_restaurants",
+      "summary": "3 south indian restaurants near you",
+      "data": [
+       {
+        "name": "Tandoor Dhaba",
+        "rating": 4.3,
+        "for_two": 500
+       },
+       {
+        "name": "Urban Junction",
+        "rating": 4,
+        "for_two": 500
+       },
+       {
+        "name": "Old Bistro",
+        "rating": 3.6,
+        "for_two": 800
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "बिजली का बिल भर दो": {
+   "now": "2026-12-07T02:26",
+   "result": {
+    "action": "call",
+    "tool_calls": [
+     {
+      "name": "pay_bill",
+      "arguments": {
+       "biller": "electricity"
+      },
+      "valid": true
+     }
+    ],
+    "message": null,
+    "errors": [],
+    "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"pay_bill\", \"arguments\": {\"biller\": \"electricity\"}}]}",
+    "latency_ms": 15834.469999998808,
+    "ok": true,
+    "executions": [
+     {
+      "tool": "pay_bill",
+      "summary": "Paid electricity bill: ₹546",
+      "data": {
+       "paid": 546
+      }
+     }
+    ]
+   }
+  },
+  "mere liye ek acchi si shayari likh do": {
+   "now": "2026-12-07T02:27",
+   "result": {
+    "action": "respond",
+    "tool_calls": [],
+    "message": "Sorry, isme main madad nahi kar sakta. Main payments, bills, travel, khana order, reminders aur weather mein help kar sakta hoon.",
+    "errors": [],
+    "raw": "{\"action\": \"respond\", \"message\": \"Sorry, isme main madad nahi kar sakta. Main payments, bills, travel, khana order, reminders aur weather mein help kar sakta hoon.\"}",
+    "latency_ms": 23454.115000002086,
     "ok": true,
     "executions": []
    }
