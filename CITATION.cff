@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this benchmark, data pipeline or model, please cite it as below."
+title: "Hinglish ToolBench: a benchmark and a small on-device model for Hinglish tool calling"
+authors:
+  - family-names: Chouhan
+    given-names: Rehan
+repository-code: "https://github.com/Rehan2424/hinglish-toolbench"
+url: "https://huggingface.co/spaces/Rehan2424/hinglish-toolbench"
+license: MIT
+date-released: 2026-12-07
+keywords:
+  - Hinglish
+  - code-mixing
+  - tool calling
+  - function calling
+  - on-device language models

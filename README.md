@@ -1,6 +1,11 @@
 # Hinglish ToolBench
 
-**Can a 1B-parameter model, running offline on a laptop CPU, turn Hinglish requests into correct API calls?**
+[![CI](https://github.com/Rehan2424/hinglish-toolbench/actions/workflows/ci.yml/badge.svg)](https://github.com/Rehan2424/hinglish-toolbench/actions/workflows/ci.yml)
+[![Demo](https://img.shields.io/badge/demo-runs_in_your_browser-yellow)](https://huggingface.co/spaces/Rehan2424/hinglish-toolbench)
+[![Model](https://img.shields.io/badge/model-Hugging_Face-orange)](https://huggingface.co/Rehan2424/hinglish-toolbench-qwen3-1.7b-GGUF)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**Can a 1.7B-parameter model, running offline on a laptop CPU, turn Hinglish requests into correct API calls?**
 
 Most Indian users don't type in clean English. They write things like:
 
@@ -25,12 +30,16 @@ This project has four parts:
 
 | | Qwen3-1.7B + LoRA (v3, this project) | Gemma 4 26B (hosted) |
 |---|---|---|
-| Benchmark test set (703) | **78.9** | 80.4 |
-| Real users' messages (72, typos included) | **52.8** | 48.6 |
-| Calls a tool when it should ask or decline | **3.0%** | 7.1% |
-| Runs on | a laptop CPU, or your browser | Google's servers |
+| Benchmark test set (703) | 78.9 | 80.4 |
+| Real users' messages (72, typos included) | 52.8 | 48.6 |
+| Calls a tool when it should ask or decline | 3.0% | 7.1% |
+| Size and where it runs | 1.7B: a laptop CPU, or your browser | 26B: Google's servers |
+
+**The answer is yes, within the margin of error:** none of the three differences is statistically significant (exact McNemar p = 0.49, 0.72 and 0.12): on these tests, a model 15 times smaller, running on the user's own device, is on par with the hosted one. Neither is good enough on real messages yet: both get only about half right.
 
 **Try it:** [in-browser demo](https://huggingface.co/spaces/Rehan2424/hinglish-toolbench) (the model runs on your device: a 1.8 GB download, best on a laptop or desktop) · **Model:** [GGUF + LoRA on Hugging Face](https://huggingface.co/Rehan2424/hinglish-toolbench-qwen3-1.7b-GGUF)
+
+[![The in-browser demo: one Hinglish message becomes two validated tool calls, and the money transfer waits for the user's confirmation](docs/demo.png)](https://huggingface.co/spaces/Rehan2424/hinglish-toolbench)
 
 > **Status:** benchmark, data pipeline, three model versions, serving and release tooling are complete. The current release (v3) adds training data written in a real user's typing style: +5.2 points on the test set over v1 and +12.5 on real users' messages, both significant ([Results](#results)). Next: the final manual review of the test set and the dataset release (see [Roadmap](#roadmap)).
 
@@ -262,6 +271,7 @@ v3 replaced v1 only after passing the [release gate](#operations): better overal
 - The test-set messages are synthetic: an LLM wrote them from controlled hints. They cover the targeted Hinglish phenomena reliably, but are cleaner than real chat input. On real users' messages every model scores far lower (52.8 for the best one).
 - The real-user set is small: 72 messages from two writers in one city. Only large differences are significant, and other regions and age groups may type differently.
 - Every example passed a round-trip check by one of the verifier models (Gemma 4 31B, gpt-oss-120b, Qwen3.8-27B), so those models are flagged as optimistic in the results. Test candidates that all verifiers rejected were still hand-reviewed, which reduces this bias.
+- Short cab requests with no other detail (*Book an auto to the railway station*) get a needless follow-up question at every time of day tried, although v3 gets 79% of the test set's cab requests right. This was found while choosing the demo's examples (`scripts/demo_examples.py`).
 - One annotator reviewed the test set [human-verified: pending]. Examples the primary verifier confirmed and that fell outside the random audit rely on that verification; the audit measures its error rate [audit error rate: pending].
 
 More detail is in the [datasheet](docs/DATASHEET.md).
@@ -270,8 +280,9 @@ More detail is in the [datasheet](docs/DATASHEET.md).
 
 - **Tool-calling benchmarks.** [BFCL](https://gorilla.cs.berkeley.edu/leaderboard.html) set the standard categories (simple, parallel, relevance, irrelevance) that this benchmark follows. [BFCL-Hi](https://arxiv.org/abs/2508.19831) and [MLCL](https://arxiv.org/abs/2601.05366) translate BFCL queries into Hindi and other languages. Both use formal, translated Hindi with generic tools. This benchmark targets what Indian users actually type: romanized, code-mixed Hinglish, India-specific services (UPI, PNR, 3AC), and spoken forms of dates, times and amounts.
 - **Hinglish tool calling.** The closest work is [Hinglish-FC](https://huggingface.co/datasets/MukulVashistha/hinglish-fc-test) (Vashistha, 2026). It is a 674-turn test set: 300 human-written turns converted from [Hinglish-TOP](https://github.com/google-research-datasets/Hinglish-TOP-Dataset), plus template and AI-drafted business turns. It comes with a QLoRA-tuned Qwen3-1.7B. Its Hinglish-TOP arguments keep the user's exact words, it has 8 Devanagari turns, and its model rarely declines unsupported requests that resemble an offered tool (4/21). This benchmark complements it. Here relative dates, spoken times and amounts must be resolved to absolute values. Devanagari and Indian English each make up about a fifth of the data. Multi-turn clarification, parallel calls and near-miss requests to decline are included, and every result is sliced by Hinglish phenomenon.
-- **Code-mixing and LLMs.** [CodeMixBench](https://arxiv.org/abs/2505.05063) finds that Hinglish prompts lower accuracy, most sharply for small models. [COMI-LINGUA](https://arxiv.org/abs/2503.21670) provides human-annotated Hinglish data for classic NLP tasks. Neither covers structured actions.
+- **Code-mixing and LLMs.** [CodeMixBench](https://arxiv.org/abs/2505.05063) finds that Hinglish prompts lower accuracy, most sharply for small models. [COMI-LINGUA](https://arxiv.org/abs/2503.21670) provides human-annotated Hinglish data for classic NLP tasks, and [Indi-RomCoM](https://arxiv.org/abs/2606.30790) tests instruction following in romanized Indic-English. None of them covers structured actions.
 - **Small models for function calling.** [TinyAgent](https://arxiv.org/abs/2409.00608) and Google's [FunctionGemma](https://blog.google/technology/developers/functiongemma/) show that small fine-tuned models can handle tool calls on-device. [TinyLLM](https://arxiv.org/abs/2511.22138) finds 1–3B models clearly ahead of sub-1B ones. This project tests whether that holds for code-mixed input, at 0.6B and 1.7B parameters.
+- **Spoken requests.** NPCI's [Hello! UPI](https://npci.org.in/what-we-do/hello-upi/product-overview) lets people make UPI payments by talking, in Hindi or English, and [VoiceAgentBench](https://arxiv.org/abs/2510.07978) tests spoken tool use in Hindi and other Indian languages. This project works on typed text; spoken requests are on the roadmap.
 - **Synthetic data.** Most synthetic tool-calling sets (e.g. [APIGen](https://arxiv.org/abs/2406.18518)) have an LLM write the query and its label together, then filter the result. Here the label is fixed first in code, and the LLM writes only the query. Filtering checks whether an independent model can recover that label.
 
 ## Quickstart
@@ -383,14 +394,14 @@ The [live demo](https://huggingface.co/spaces/Rehan2424/hinglish-toolbench) need
 - the model: llama.cpp compiled to WebAssembly ([wllama](https://github.com/ngxson/wllama), pinned and checked against the npm registry's hash) loads the 8-bit GGUF from the Hub, on the GPU through WebGPU when available, otherwise on the CPU threads;
 - the logic: [Pyodide](https://pyodide.org) runs this package itself, so the prompt, the parser, the schema validation and the mock tools are the same code as the benchmark and the HTTP service (`htb.web_api`, built on `assistant.build_prompt` and `assistant.read_reply`).
 
-Nothing the visitor types leaves the device. `scripts/build_web.py` builds the site from `web/`, serves it locally with the cross-origin isolation headers that multi-threaded WebAssembly needs, and deploys it as a free static Space. `?test=1` runs a self-test that a headless browser can drive.
+Nothing the visitor types leaves the device. As in a real app, a request that moves money (a transfer, a bill, a recharge, a food order) runs only after the visitor confirms it. `scripts/build_web.py` builds the site from `web/`, serves it locally with the cross-origin isolation headers that multi-threaded WebAssembly needs, and deploys it as a free static Space. `?test=1` runs a self-test that a headless browser can drive.
 
 Measured on the same 2019 laptop as above (Chrome, 4 threads; WebGPU failed on its integrated GPU, so the page fell back to the CPU):
 
-- **Nearly the same answers as native llama.cpp:** over two runs of the 9 example requests, 17 of 18 raw outputs were byte-identical to `llama-server` with the same GGUF. The other was a close call tipped the other way (a departure time of 07:30 instead of 07:00); WebAssembly and native kernels do not round in exactly the same way.
+- **Nearly the same answers as native llama.cpp:** over two runs of the demo's first 9 example requests, 17 of 18 raw outputs were byte-identical to `llama-server` with the same GGUF. The other was a close call tipped the other way (a departure time of 07:30 instead of 07:00); WebAssembly and native kernels do not round in exactly the same way.
 - **Speed:** 8–31 s per answer, about 2.5 times native llama.cpp on the same machine (4–12 s).
 - **First load:** reading the fixed instructions and tool schemas (1,662 tokens) takes 3.5 minutes on this CPU. So the page saves that work once (`?export_state=1`: llama.cpp's KV cache, 191 MB, stored next to the model on the Hub), and a visitor downloads it instead; the page is then ready about 5 s after the model loads. The model (1.8 GB, 15 minutes on the connection used here) is kept by the browser for later visits.
-- **Before anything is downloaded**, the example buttons show answers the page recorded in its self-test, mistakes included: for example, it asks what time to set the alarm for in *kl sbh 6bje ka alarm lga do plz*.
+- **Before anything is downloaded**, the example buttons show answers the page recorded in its self-test. Every example is checked by `scripts/demo_examples.py`: llama.cpp must answer it correctly at six dates and times of day, and the page itself at every time tried (two to four runs each). Requests that failed somewhere were dropped, among them the train search at the top of this README: in the browser, around 1–2 a.m., it twice gave a departure after 07:30 instead of 07:00.
 
 ## Operations
 
@@ -475,6 +486,7 @@ tests/            unit and pipeline tests
 - [x] Release gate, model registry, data manifests, monitoring, CI/CD
 - [x] Model on the Hugging Face Hub; live demo that runs in the browser
 - [ ] Ablations (data size, outside data, noisy copies), several seeds
+- [ ] Spoken requests: transcribe recorded voice notes with Whisper and measure how much accuracy drops from typed text
 
 ## License
 
