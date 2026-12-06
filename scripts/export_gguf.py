@@ -49,7 +49,9 @@ def main() -> None:
     base = AutoModelForCausalLM.from_pretrained(args.base, **{dtype_key: torch.float16})
     model = PeftModel.from_pretrained(base, args.adapter).merge_and_unload()
     model.save_pretrained(merged, safe_serialization=True)
-    AutoTokenizer.from_pretrained(args.adapter).save_pretrained(merged)
+    # Training checkpoints hold only the adapter; the tokenizer is the base model's.
+    has_tok = (Path(args.adapter) / "tokenizer_config.json").exists()
+    AutoTokenizer.from_pretrained(args.adapter if has_tok else args.base).save_pretrained(merged)
     del model, base
     print(f"merged -> {merged}", flush=True)
 

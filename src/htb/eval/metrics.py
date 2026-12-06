@@ -114,7 +114,7 @@ def score_example(example: Example, output: str) -> ExampleScore:
 
 
 def _rate(num: int, den: int) -> float | None:
-    return round(num / den, 4) if den else None
+    return round(num / den, 6) if den else None  # 4 places would double-round the 1-place display
 
 
 def _summary(scores: list[ExampleScore]) -> dict:
