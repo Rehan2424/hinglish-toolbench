@@ -1,0 +1,244 @@
+{
+ "model": "1.7b-v3",
+ "wllama": "4.0.0",
+ "device": "Chrome, CPU, 4 threads",
+ "answers": {
+  "kal subah 7 baje ke baad Delhi se Jaipur ki train dikhao, 3AC chahiye": {
+   "now": "2026-12-07T01:05",
+   "result": {
+    "action": "call",
+    "tool_calls": [
+     {
+      "name": "search_trains",
+      "arguments": {
+       "source": "Delhi",
+       "destination": "Jaipur",
+       "date": "2026-12-08",
+       "travel_class": "3A",
+       "depart_after": "07:00"
+      },
+      "valid": true
+     }
+    ],
+    "message": null,
+    "errors": [],
+    "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"search_trains\", \"arguments\": {\"source\": \"Delhi\", \"destination\": \"Jaipur\", \"date\": \"2026-12-08\", \"travel_class\": \"3A\", \"depart_after\": \"07:00\"}}]}",
+    "latency_ms": 31154.195000000298,
+    "ok": true,
+    "executions": [
+     {
+      "tool": "search_trains",
+      "summary": "3 trains Delhi → Jaipur on 2026-12-08",
+      "data": [
+       {
+        "train": "21069 Intercity Express",
+        "departs": "09:45",
+        "class": "3A",
+        "seats": "AVAILABLE 42"
+       },
+       {
+        "train": "17909 Vande Bharat",
+        "departs": "14:15",
+        "class": "3A",
+        "seats": "WL 23"
+       },
+       {
+        "train": "15896 Mail Express",
+        "departs": "17:05",
+        "class": "3A",
+        "seats": "AVAILABLE 8"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "Priya ko dedh hazaar bhej do, dinner split": {
+   "now": "2026-12-07T01:06",
+   "result": {
+    "action": "call",
+    "tool_calls": [
+     {
+      "name": "transfer_money",
+      "arguments": {
+       "recipient": "Priya",
+       "amount": 1500,
+       "note": "dinner split"
+      },
+      "valid": true
+     }
+    ],
+    "message": null,
+    "errors": [],
+    "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"transfer_money\", \"arguments\": {\"recipient\": \"Priya\", \"amount\": 1500, \"note\": \"dinner split\"}}]}",
+    "latency_ms": 24106.885000005364,
+    "ok": true,
+    "executions": [
+     {
+      "tool": "transfer_money",
+      "summary": "Sent ₹1,500 to Priya via UPI (dinner split). Ref UPI601969421109",
+      "data": {
+       "reference": "UPI601969421109",
+       "status": "success"
+      }
+     }
+    ]
+   }
+  },
+  "शाम साढ़े 7 बजे मम्मी को कॉल करने का रिमाइंडर लगा दो": {
+   "now": "2026-12-07T01:06",
+   "result": {
+    "action": "call",
+    "tool_calls": [
+     {
+      "name": "set_reminder",
+      "arguments": {
+       "title": "Call mum",
+       "remind_at": "2026-12-07T19:30"
+      },
+      "valid": true
+     }
+    ],
+    "message": null,
+    "errors": [],
+    "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"set_reminder\", \"arguments\": {\"title\": \"Call mum\", \"remind_at\": \"2026-12-07T19:30\"}}]}",
+    "latency_ms": 30691.984999999404,
+    "ok": true,
+    "executions": [
+     {
+      "tool": "set_reminder",
+      "summary": "Reminder 'Call mum' at 2026-12-07 19:30",
+      "data": {
+       "id": 200
+      }
+     }
+    ]
+   }
+  },
+  "balance batao aur Rahul ko 500 bhejo": {
+   "now": "2026-12-07T01:07",
+   "result": {
+    "action": "call",
+    "tool_calls": [
+     {
+      "name": "check_balance",
+      "arguments": {},
+      "valid": true
+     },
+     {
+      "name": "transfer_money",
+      "arguments": {
+       "recipient": "Rahul",
+       "amount": 500
+      },
+      "valid": true
+     }
+    ],
+    "message": null,
+    "errors": [],
+    "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"check_balance\", \"arguments\": {\"account\": \"savings\"}}, {\"name\": \"transfer_money\", \"arguments\": {\"recipient\": \"Rahul\", \"amount\": 500}}]}",
+    "latency_ms": 26053.77499999851,
+    "ok": true,
+    "executions": [
+     {
+      "tool": "check_balance",
+      "summary": "Savings: ₹2,28,233 available",
+      "data": {
+       "balance": 228233
+      }
+     },
+     {
+      "tool": "transfer_money",
+      "summary": "Sent ₹500 to Rahul via UPI. Ref UPI294430887827",
+      "data": {
+       "reference": "UPI294430887827",
+       "status": "success"
+      }
+     }
+    ]
+   }
+  },
+  "kl sbh 6bje ka alarm lga do plz": {
+   "now": "2026-12-07T01:07",
+   "result": {
+    "action": "clarify",
+    "tool_calls": [],
+    "message": "Alarm kitne baje ka lagana hai?",
+    "errors": [],
+    "raw": "{\"action\": \"clarify\", \"message\": \"Alarm kitne baje ka lagana hai?\"}",
+    "latency_ms": 12177.520000003278,
+    "ok": true,
+    "executions": []
+   }
+  },
+  "Amit ko paise bhejne hain": {
+   "now": "2026-12-07T01:07",
+   "result": {
+    "action": "clarify",
+    "tool_calls": [],
+    "message": "Kitne paise?",
+    "errors": [],
+    "raw": "{\"action\": \"clarify\", \"message\": \"Kitne paise?\"}",
+    "latency_ms": 10454.304999999702,
+    "ok": true,
+    "executions": []
+   }
+  },
+  "Book an auto to the railway station": {
+   "now": "2026-12-07T01:07",
+   "result": {
+    "action": "clarify",
+    "tool_calls": [],
+    "message": "Where do you want to go?",
+    "errors": [],
+    "raw": "{\"action\": \"clarify\", \"message\": \"Where do you want to go?\"}",
+    "latency_ms": 10562.234999999404,
+    "ok": true,
+    "executions": []
+   }
+  },
+  "yahan ka mausam kaisa hai?": {
+   "now": "2026-12-07T01:08",
+   "result": {
+    "action": "call",
+    "tool_calls": [
+     {
+      "name": "get_weather",
+      "arguments": {
+       "city": "Delhi"
+      },
+      "valid": true
+     }
+    ],
+    "message": null,
+    "errors": [],
+    "raw": "{\"action\": \"call\", \"tool_calls\": [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Delhi\"}}]}",
+    "latency_ms": 17690.815000005066,
+    "ok": true,
+    "executions": [
+     {
+      "tool": "get_weather",
+      "summary": "Delhi, now: 11°C, light rain",
+      "data": {
+       "temp_c": 11,
+       "sky": "light rain"
+      }
+     }
+    ]
+   }
+  },
+  "mandir jaane ka time kya hai": {
+   "now": "2026-12-07T01:08",
+   "result": {
+    "action": "clarify",
+    "tool_calls": [],
+    "message": "Kab yaad dilana hai?",
+    "errors": [],
+    "raw": "{\"action\": \"clarify\", \"message\": \"Kab yaad dilana hai?\"}",
+    "latency_ms": 10679.170000001788,
+    "ok": true,
+    "executions": []
+   }
+  }
+ }
+}

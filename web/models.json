@@ -1,0 +1,14 @@
+{
+  "default": "1.7b-v3",
+  "models": [
+    {
+      "id": "1.7b-v3",
+      "label": "Qwen3-1.7B + LoRA (v3), 8-bit",
+      "repo": "Rehan2424/hinglish-toolbench-qwen3-1.7b-GGUF",
+      "file": "hinglish-toolbench-qwen3-1.7b-v3-Q8_0.gguf",
+      "size_mb": 1834,
+      "state_file": "browser/wllama-{wllama}/prefix-state.bin",
+      "state_mb": 190
+    }
+  ]
+}

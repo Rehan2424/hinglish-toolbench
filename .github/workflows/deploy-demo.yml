@@ -1,0 +1,23 @@
+name: deploy demo
+
+# Publishing a GitHub release (or running this by hand) rebuilds the in-browser demo and
+# uploads it to the Hugging Face Space. Needs the HF_TOKEN repository secret (write access).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]" huggingface_hub
+      - run: pytest -q
+      - run: python scripts/build_web.py --deploy Rehan2424/hinglish-toolbench
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}

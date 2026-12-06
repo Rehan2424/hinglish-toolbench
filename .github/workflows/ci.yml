@@ -18,5 +18,21 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - run: pip install -e ".[dev]"
-      - run: ruff check src tests training
+      - run: ruff check src tests training scripts
       - run: pytest -q
+
+  web:
+    # The in-browser demo: the script parses, and the site builds (pinned wllama with its
+    # hash checked, plus this package as a wheel for Pyodide).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: node --check web/app.js
+      - run: python scripts/build_web.py --out dist/web
+      - run: python -c "import json,sys; c=json.load(open('dist/web/config.json')); assert c['models'] and c['wheel']; print(c['wheel'])"

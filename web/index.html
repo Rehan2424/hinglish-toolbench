@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hinglish ToolBench: runs in your browser</title>
+<meta name="description" content="A small fine-tuned model that turns Hinglish requests into validated app actions, running entirely in your browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Hinglish ToolBench</h1>
+  <p>Type a request the way you would text it, in Hinglish, Hindi or English. A small fine-tuned model turns it
+     into tool calls, which are checked against the tool schemas and then run against a <em>mock</em> backend.
+     <strong>Everything runs in this browser tab</strong>: the model (llama.cpp compiled to WebAssembly) and the
+     validation code (Python, via Pyodide). Nothing you type leaves your device.</p>
+</header>
+<div id="status">
+  <div class="status-box">
+    <div class="grow">
+      <p id="status-text">Loading…</p>
+      <p class="sub" id="status-sub"></p>
+      <progress id="progress" max="100" value="0" hidden></progress>
+    </div>
+    <label for="model-select" class="sub">Model</label>
+    <select id="model-select"></select>
+    <button id="start" type="button" disabled>Load model</button>
+  </div>
+</div>
+<main>
+  <section class="panel" aria-label="Conversation">
+    <h2>Conversation
+      <span class="controls">
+        <label for="city" style="font-size:13px">City</label>
+        <select id="city"></select>
+        <button id="reset" type="button">New chat</button>
+      </span>
+    </h2>
+    <div id="log" aria-live="polite"><div class="empty" id="log-hint">Load the model, then try one of the examples below or write your own.</div></div>
+    <div class="chips" id="chips"></div>
+    <form id="form">
+      <input id="input" autocomplete="off" placeholder="kal subah 7 baje Delhi se Jaipur ki train dikhao" aria-label="Message" disabled>
+      <button id="send" type="submit" disabled>Send</button>
+    </form>
+  </section>
+  <section class="panel" aria-label="Model output">
+    <h2>What the model did <span id="model" class="badge b-meta"></span></h2>
+    <div id="out"><div class="empty">The structured output appears here.</div></div>
+  </section>
+</main>
+<footer>
+  The model only proposes actions. Invalid calls are reported and never executed. Times are India time.
+  The answers are the model's own, mistakes included: it gets 79% of the benchmark's test requests right,
+  and about half of the messages written by real users.
+  <span id="engine"></span><br>
+  <a id="repo-link" href="https://github.com/Rehan2424/hinglish-toolbench">Code, data pipeline, benchmark and results</a>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
