@@ -52,6 +52,8 @@ license: mit
 short_description: Hinglish requests to app actions, in your browser
 models:
   - Rehan2424/hinglish-toolbench-qwen3-1.7b-GGUF
+datasets:
+  - Rehan2424/hinglish-toolbench
 tags:
   - hinglish
   - tool-calling
@@ -72,6 +74,8 @@ Python via [Pyodide](https://pyodide.org), from the same package as the benchmar
 in the demo leaves the device.
 
 Code, data pipeline, benchmark and results: <{repo}>
+
+Dataset: <https://huggingface.co/datasets/Rehan2424/hinglish-toolbench>
 
 Built by `scripts/build_web.py` from `web/` in the repository.
 """
