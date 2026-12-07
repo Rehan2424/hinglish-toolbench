@@ -37,11 +37,11 @@ This project has four parts:
 
 **The answer is yes, within the margin of error:** none of the three differences is statistically significant (exact McNemar p = 0.49, 0.72 and 0.12): on these tests, a model 15 times smaller, running on the user's own device, is on par with the hosted one. Neither is good enough on real messages yet: both get only about half right.
 
-**Try it:** [in-browser demo](https://huggingface.co/spaces/Rehan2424/hinglish-toolbench) (the model runs on your device: a 1.8 GB download, best on a laptop or desktop) · **Model:** [GGUF + LoRA on Hugging Face](https://huggingface.co/Rehan2424/hinglish-toolbench-qwen3-1.7b-GGUF)
+**Try it:** [in-browser demo](https://huggingface.co/spaces/Rehan2424/hinglish-toolbench) (the model runs on your device: a 1.8 GB download, best on a laptop or desktop) · **Model:** [GGUF + LoRA on Hugging Face](https://huggingface.co/Rehan2424/hinglish-toolbench-qwen3-1.7b-GGUF) · **Dataset:** [train, dev and test on Hugging Face](https://huggingface.co/datasets/Rehan2424/hinglish-toolbench)
 
 [![The in-browser demo: one Hinglish message becomes two validated tool calls, and the money transfer waits for the user's confirmation](docs/demo.png)](https://huggingface.co/spaces/Rehan2424/hinglish-toolbench)
 
-> **Status:** benchmark, data pipeline, three model versions, serving and release tooling are complete. The current release (v3) adds training data written in a real user's typing style: +5.3 points on the test set over v1 and +13.2 on real users' messages, both significant ([Results](#results)). The test set and the real-user labels have been reviewed by hand.
+> **Status:** benchmark, data pipeline, three model versions, serving and release tooling are complete. The current release (v3) adds training data written in a real user's typing style: +5.3 points on the test set over v1 and +13.2 on real users' messages, both significant ([Results](#results)). The test set and the real-user labels have been reviewed by hand, and the [dataset](https://huggingface.co/datasets/Rehan2424/hinglish-toolbench) is public.
 
 ---
 
@@ -482,7 +482,7 @@ tests/            unit and pipeline tests
 - [x] 4-bit quantization and CPU latency benchmark
 - [x] FastAPI service, demo page, MCP server
 - [x] Test set review: 158 candidates checked by hand, 13 rejected, 1 relabelled; audit error rate 3.2%
-- [ ] Publish the dataset with a datasheet
+- [x] Publish the dataset with a datasheet ([Hugging Face](https://huggingface.co/datasets/Rehan2424/hinglish-toolbench), built by `scripts/release_dataset.py`)
 - [x] Date-resolution study: a two-week calendar in the prompt lifts date/time accuracy from 40.0 to 58.7 (prompt v2)
 - [x] Real-user test set: 68 requests typed by two volunteers, labels reviewed by hand (spoken requests in progress)
 - [x] v3: training data in a real writer's typing style, phone-style noise (+13.2 points on real users)

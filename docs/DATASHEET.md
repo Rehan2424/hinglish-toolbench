@@ -60,4 +60,4 @@ Normalized-text de-duplication within and across splits; removal of test overlap
 
 ## Distribution and maintenance
 
-Released on the Hugging Face Hub under CC BY 4.0, with the generation code (MIT) in this repository. The data was generated through the Gemini and Groq APIs. Anyone planning commercial use should check those providers' terms on using model outputs. Issues and corrections can be reported through the GitHub repository.
+Released on the Hugging Face Hub ([Rehan2424/hinglish-toolbench](https://huggingface.co/datasets/Rehan2424/hinglish-toolbench)) under CC BY 4.0, with the generation code (MIT) in this repository. The data was generated through the Gemini and Groq APIs. Anyone planning commercial use should check those providers' terms on using model outputs. Issues and corrections can be reported through the GitHub repository.

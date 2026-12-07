@@ -1,6 +1,8 @@
 ---
 license: apache-2.0
 base_model: Qwen/Qwen3-1.7B
+datasets:
+  - Rehan2424/hinglish-toolbench
 language:
   - hi
   - en
@@ -29,6 +31,7 @@ llama.cpp, and in a browser tab through WebAssembly.
 
 - **Code, benchmark, data pipeline and full results:** <https://github.com/Rehan2424/hinglish-toolbench>
 - **Try it in your browser:** <https://huggingface.co/spaces/Rehan2424/hinglish-toolbench>
+- **Training and test data:** <https://huggingface.co/datasets/Rehan2424/hinglish-toolbench>
 
 ## Files
 
