@@ -2,7 +2,7 @@
   "candidate": "v2",
   "baseline": "v1",
   "passed": true,
-  "date": "2026-12-07T07:07Z",
+  "date": "2026-12-07T11:04Z",
   "alpha": 0.05,
   "checks": [
     {
@@ -115,9 +115,9 @@
     {
       "set": "real users",
       "slice": "overall",
-      "n": 72,
-      "candidate": 37.5,
-      "baseline": 40.3,
+      "n": 68,
+      "candidate": 38.2,
+      "baseline": 41.2,
       "wins": 4,
       "losses": 6,
       "p": 0.7539,

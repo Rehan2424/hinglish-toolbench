@@ -31,7 +31,7 @@ This project has four parts:
 | | Qwen3-1.7B + LoRA (v3, this project) | Gemma 4 26B (hosted) |
 |---|---|---|
 | Benchmark test set (703) | 78.8 | 80.2 |
-| Real users' messages (72, typos included) | 52.8 | 48.6 |
+| Real users' messages (68, typos included) | 54.4 | 50.0 |
 | Calls a tool when it should ask or decline | 3.0% | 7.1% |
 | Size and where it runs | 1.7B: a laptop CPU, or your browser | 26B: Google's servers |
 
@@ -41,7 +41,7 @@ This project has four parts:
 
 [![The in-browser demo: one Hinglish message becomes two validated tool calls, and the money transfer waits for the user's confirmation](docs/demo.png)](https://huggingface.co/spaces/Rehan2424/hinglish-toolbench)
 
-> **Status:** benchmark, data pipeline, three model versions, serving and release tooling are complete. The current release (v3) adds training data written in a real user's typing style: +5.3 points on the test set over v1 and +12.5 on real users' messages, both significant ([Results](#results)). The test set has been reviewed by hand; next is the dataset release (see [Roadmap](#roadmap)).
+> **Status:** benchmark, data pipeline, three model versions, serving and release tooling are complete. The current release (v3) adds training data written in a real user's typing style: +5.3 points on the test set over v1 and +13.2 on real users' messages, both significant ([Results](#results)). The test set and the real-user labels have been reviewed by hand.
 
 ---
 
@@ -223,27 +223,27 @@ v1 stays the default prompt, so every number above it in this README is reproduc
 
 ### Real users' messages
 
-The synthetic test covers the targeted phenomena, but not how people really type. Two volunteers, native Hinglish speakers living in Jaipur, wrote requests in their own words on their phones (WhatsApp and a notes app), for situations from a list of everyday tasks; 80 of them are app requests [labels: review pending]. Eight of one writer's messages were used as style examples for v3's training data (next section), so they are left out, which leaves 72. The messages are not released, for privacy; only the results are.
+The synthetic test covers the targeted phenomena, but not how people really type. Two volunteers, native Hinglish speakers living in Jaipur, wrote requests in their own words on their phones (WhatsApp and a notes app), for situations from a list of everyday tasks; 80 of them are app requests. Eight of one writer's messages were used as style examples for v3's training data (next section), so they are left out. Every label was then checked by hand: 4 messages were removed because they have two reasonable readings or contradict their own context, and 2 were relabelled to the test set's convention that booking a ticket has no tool. That leaves 68. The messages are not released, for privacy; only the results are.
 
 They are much harder than the synthetic test: misspellings and autocorrect, several requests in one message, details left out without saying so, and paraphrases the generator never produced. Models run as 8-bit GGUFs on a laptop CPU; Gemma through its API.
 
-| Model | All 72 | Writer A (49) ᵃ | Writer B (23) ᵇ |
+| Model | All 68 | Writer A (46) ᵃ | Writer B (22) ᵇ |
 |---|---|---|---|
-| Qwen3-1.7B, zero-shot | 18.1 | 20.4 | 13.0 |
-| Qwen3-1.7B + LoRA v1 | 40.3 | 40.8 | 39.1 |
-| Qwen3-1.7B + LoRA v2 (calendar prompt) | 37.5 | 42.9 | 26.1 |
-| **Qwen3-1.7B + LoRA v3** | **52.8** | 46.9 | **65.2** |
-| Qwen3-1.7B + LoRA v3, 4-bit | 44.4 | 49.0 | 34.8 |
-| Qwen3-0.6B + LoRA v3 | 30.6 | 36.7 | 17.4 |
-| Gemma 4 26B | 48.6 | 55.1 | 34.8 |
+| Qwen3-1.7B, zero-shot | 19.1 | 21.7 | 13.6 |
+| Qwen3-1.7B + LoRA v1 | 41.2 | 41.3 | 40.9 |
+| Qwen3-1.7B + LoRA v2 (calendar prompt) | 38.2 | 43.5 | 27.3 |
+| **Qwen3-1.7B + LoRA v3** | **54.4** | 47.8 | **68.2** |
+| Qwen3-1.7B + LoRA v3, 4-bit | 45.6 | 50.0 | 36.4 |
+| Qwen3-0.6B + LoRA v3 | 29.4 | 34.8 | 18.2 |
+| Gemma 4 26B | 50.0 | 56.5 | 36.4 |
 
 ᵃ The writer whose typing style v3's new training data imitates. ᵇ A writer the generator never saw.
 
-- **v3 is the best model on real messages**, ahead of the 26B hosted model (52.8 vs 48.6, not significant at n = 72), and clearly ahead of v1: it fixes 11 messages and breaks 2 (exact McNemar p = 0.02).
+- **v3 is the best model on real messages**, ahead of the 26B hosted model (54.4 vs 50.0, not significant at n = 68), and clearly ahead of v1: it fixes 11 messages and breaks 2 (exact McNemar p = 0.02).
 - **The gain is largest for the writer who was not imitated**: 6 fixed, none broken (p = 0.03). Copying one person's typing habits taught something general about phone-typed requests, rather than one person's quirks.
-- **Real text punishes compression and size.** 4-bit costs 8 points here (4 points on the synthetic test), and the 0.6B model, at 68.7 on the synthetic test, falls to 30.6. The 8-bit 1.7B is the model to ship.
-- **The calendar prompt (v2) did not transfer** to real messages (37.5), unlike on the synthetic date questions.
-- **Remaining errors:** wrong argument values (13 of 34), asking when everything needed was given (9), and guessing a missing detail instead of asking (4, down from 9 for v1).
+- **Real text punishes compression and size.** 4-bit costs 9 points here (4 points on the synthetic test), and the 0.6B model, at 68.7 on the synthetic test, falls to 29.4. The 8-bit 1.7B is the model to ship.
+- **The calendar prompt (v2) did not transfer** to real messages (38.2), unlike on the synthetic date questions.
+- **Remaining errors:** wrong argument values (11 of 31), asking when everything needed was given (8), and guessing a missing detail instead of asking (4, down from 9 for v1).
 
 ### v3: training data in a real writer's typing style
 
@@ -257,10 +257,10 @@ v1's mistakes on real messages came from typos and autocorrect, and from guessin
 |---|---|---|---|
 | Benchmark test set (703) | 73.5 | **78.8** | +64 fixed / −27 broken, p = 0.0001 |
 | Follow-up questions (`clarify`, 77) | 71.4 | **90.9** | p = 0.0003 |
-| False calls | 13.6% | **3.0%** | |
+| False calls | 13.7% | **3.0%** | |
 | Messages with typos (317) | 75.4 | **82.0** | |
 | Hinglish-FC (674), asks a follow-up when needed | 54.4, 8/53 | 56.7, **19/53** | |
-| Real users (72) | 40.3 | **52.8** | p = 0.02 |
+| Real users (68) | 41.2 | **54.4** | p = 0.02 |
 
 The 0.6B model gains even more on the test set (59.3 → 68.7, p < 0.0001), but not on real messages (above). Halfway through training, the 1.7B model over-corrected and asked follow-up questions even when nothing was missing; by the end of training this had settled.
 
@@ -268,8 +268,8 @@ v3 replaced v1 only after passing the [release gate](#operations): better overal
 
 ## Limitations
 
-- The test-set messages are synthetic: an LLM wrote them from controlled hints. They cover the targeted Hinglish phenomena reliably, but are cleaner than real chat input. On real users' messages every model scores far lower (52.8 for the best one).
-- The real-user set is small: 72 messages from two writers in one city. Only large differences are significant, and other regions and age groups may type differently.
+- The test-set messages are synthetic: an LLM wrote them from controlled hints. They cover the targeted Hinglish phenomena reliably, but are cleaner than real chat input. On real users' messages every model scores far lower (54.4 for the best one).
+- The real-user set is small: 68 messages from two writers in one city, labelled and reviewed by one person. Only large differences are significant, and other regions and age groups may type differently.
 - Every example passed a round-trip check by one of the verifier models (Gemma 4 31B, gpt-oss-120b, Qwen3.8-27B), so those models are flagged as optimistic in the results. Test candidates that all verifiers rejected were still hand-reviewed, which reduces this bias.
 - Short cab requests with no other detail (*Book an auto to the railway station*) get a needless follow-up question at every time of day tried, although v3 gets 79% of the test set's cab requests right. This was found while choosing the demo's examples (`scripts/demo_examples.py`).
 - One annotator reviewed the test set. The 558 examples that the primary verifier confirmed and that fell outside the random audit were not checked by hand. In the audit, 2 of 62 such examples were wrong (3.2%, 95% CI 0.4–11.2%), so roughly 18 of those 558 may still be wrong.
@@ -422,12 +422,12 @@ How a model gets from training data to the demo, and how a new version is allowe
 
 The registry today (`python scripts/register_model.py --table`; task accuracy, real users on the 8-bit GGUF):
 
-| Model | Prompt | Training rows | Test (703) | Typo copies (317) | Real users (72) | Release gate |
+| Model | Prompt | Training rows | Test (703) | Typo copies (317) | Real users (68) | Release gate |
 |---|---|---|---|---|---|---|
-| qwen3-1.7b-v1 | v1 | 2,803 | 73.5 | 75.4 | 40.3 | (first release) |
-| qwen3-1.7b-v2 | v2 | 2,803 | 76.0 | 77.3 | 37.5 | pass vs v1; not promoted (lower on real users, superseded by v3) |
-| qwen3-0.6b-v3 | v1 | 4,214 | 68.7 | 69.1 | 30.6 | (small variant) |
-| **qwen3-1.7b-v3** | v1 | 4,214 | **78.8** | **82.0** | **52.8** | **pass** vs v1 |
+| qwen3-1.7b-v1 | v1 | 2,803 | 73.5 | 75.4 | 41.2 | (first release) |
+| qwen3-1.7b-v2 | v2 | 2,803 | 76.0 | 77.3 | 38.2 | pass vs v1; not promoted (lower on real users, superseded by v3) |
+| qwen3-0.6b-v3 | v1 | 4,214 | 68.7 | 69.1 | 29.4 | (small variant) |
+| **qwen3-1.7b-v3** | v1 | 4,214 | **78.8** | **82.0** | **54.4** | **pass** vs v1 |
 
 ## Repository layout
 
@@ -484,8 +484,8 @@ tests/            unit and pipeline tests
 - [x] Test set review: 158 candidates checked by hand, 13 rejected, 1 relabelled; audit error rate 3.2%
 - [ ] Publish the dataset with a datasheet
 - [x] Date-resolution study: a two-week calendar in the prompt lifts date/time accuracy from 40.0 to 58.7 (prompt v2)
-- [x] Real-user test set: 72 requests typed by two volunteers (spoken requests in progress)
-- [x] v3: training data in a real writer's typing style, phone-style noise (+12.5 points on real users)
+- [x] Real-user test set: 68 requests typed by two volunteers, labels reviewed by hand (spoken requests in progress)
+- [x] v3: training data in a real writer's typing style, phone-style noise (+13.2 points on real users)
 - [x] Release gate, model registry, data manifests, monitoring, CI/CD
 - [x] Model on the Hugging Face Hub; live demo that runs in the browser
 - [ ] Ablations (data size, outside data, noisy copies), several seeds

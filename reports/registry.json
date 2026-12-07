@@ -56,13 +56,13 @@
         "false_call_rate": 11.3
       },
       "real_users_q8": {
-        "n": 72,
-        "task_accuracy": 40.3,
+        "n": 68,
+        "task_accuracy": 41.2,
         "ci95": [
-          29.2,
-          51.4
+          29.4,
+          52.9
         ],
-        "false_call_rate": 25.0
+        "false_call_rate": 24.3
       }
     }
   },
@@ -118,13 +118,13 @@
         "false_call_rate": 11.3
       },
       "real_users_q8": {
-        "n": 72,
-        "task_accuracy": 37.5,
+        "n": 68,
+        "task_accuracy": 38.2,
         "ci95": [
-          26.4,
-          48.6
+          26.5,
+          50.0
         ],
-        "false_call_rate": 33.3
+        "false_call_rate": 32.4
       }
     },
     "gate": {
@@ -192,13 +192,13 @@
         "false_call_rate": 2.8
       },
       "real_users_q8": {
-        "n": 72,
-        "task_accuracy": 30.6,
+        "n": 68,
+        "task_accuracy": 29.4,
         "ci95": [
-          19.4,
-          41.7
+          19.1,
+          41.2
         ],
-        "false_call_rate": 25.0
+        "false_call_rate": 24.3
       }
     }
   },
@@ -259,13 +259,13 @@
         "false_call_rate": 0.0
       },
       "real_users_q8": {
-        "n": 72,
-        "task_accuracy": 52.8,
+        "n": 68,
+        "task_accuracy": 54.4,
         "ci95": [
-          40.3,
-          63.9
+          42.6,
+          66.2
         ],
-        "false_call_rate": 11.1
+        "false_call_rate": 10.8
       }
     },
     "gate": {
