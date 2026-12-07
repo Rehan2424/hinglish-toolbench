@@ -39,12 +39,12 @@
     "metrics": {
       "test": {
         "n": 703,
-        "task_accuracy": 73.7,
+        "task_accuracy": 73.5,
         "ci95": [
           70.3,
-          76.8
+          76.7
         ],
-        "false_call_rate": 13.6
+        "false_call_rate": 13.7
       },
       "test_noisy": {
         "n": 317,
@@ -101,12 +101,12 @@
     "metrics": {
       "test": {
         "n": 703,
-        "task_accuracy": 76.1,
+        "task_accuracy": 76.0,
         "ci95": [
-          72.8,
-          79.2
+          72.7,
+          79.1
         ],
-        "false_call_rate": 15.4
+        "false_call_rate": 15.5
       },
       "test_noisy": {
         "n": 317,
@@ -175,10 +175,10 @@
     "metrics": {
       "test": {
         "n": 703,
-        "task_accuracy": 68.8,
+        "task_accuracy": 68.7,
         "ci95": [
-          65.4,
-          72.3
+          65.3,
+          72.1
         ],
         "false_call_rate": 8.3
       },
@@ -242,10 +242,10 @@
     "metrics": {
       "test": {
         "n": 703,
-        "task_accuracy": 78.9,
+        "task_accuracy": 78.8,
         "ci95": [
-          75.8,
-          81.9
+          75.7,
+          81.7
         ],
         "false_call_rate": 3.0
       },

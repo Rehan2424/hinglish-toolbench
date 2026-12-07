@@ -23,14 +23,14 @@ Large hosted models do this reasonably well, but they are expensive per request,
 
 This project has four parts:
 
-1. **A benchmark** for Hinglish tool calling: 17 tools across banking, travel, food, productivity and utilities; five task types; a test set of 703 examples [human-verified: pending].
+1. **A benchmark** for Hinglish tool calling: 17 tools across banking, travel, food, productivity and utilities; five task types; a test set of 703 examples, hand-checked wherever the automatic verification was unsure, plus a random audit.
 2. **A label-first synthetic data pipeline** that produces training data with correct-by-construction labels.
 3. **A distilled small model**, fine-tuned with LoRA and quantized for CPU inference, compared against hosted APIs on accuracy, latency and cost.
 4. **Deployment and operations:** a model that runs offline on a laptop CPU and inside a browser tab, an HTTP API with metrics, an MCP server, and a release process (data versioning, a statistical release gate, a model registry, CI/CD).
 
 | | Qwen3-1.7B + LoRA (v3, this project) | Gemma 4 26B (hosted) |
 |---|---|---|
-| Benchmark test set (703) | 78.9 | 80.4 |
+| Benchmark test set (703) | 78.8 | 80.2 |
 | Real users' messages (72, typos included) | 52.8 | 48.6 |
 | Calls a tool when it should ask or decline | 3.0% | 7.1% |
 | Size and where it runs | 1.7B: a laptop CPU, or your browser | 26B: Google's servers |
@@ -41,7 +41,7 @@ This project has four parts:
 
 [![The in-browser demo: one Hinglish message becomes two validated tool calls, and the money transfer waits for the user's confirmation](docs/demo.png)](https://huggingface.co/spaces/Rehan2424/hinglish-toolbench)
 
-> **Status:** benchmark, data pipeline, three model versions, serving and release tooling are complete. The current release (v3) adds training data written in a real user's typing style: +5.2 points on the test set over v1 and +12.5 on real users' messages, both significant ([Results](#results)). Next: the final manual review of the test set and the dataset release (see [Roadmap](#roadmap)).
+> **Status:** benchmark, data pipeline, three model versions, serving and release tooling are complete. The current release (v3) adds training data written in a real user's typing style: +5.3 points on the test set over v1 and +12.5 on real users' messages, both significant ([Results](#results)). The test set has been reviewed by hand; next is the dataset release (see [Roadmap](#roadmap)).
 
 ---
 
@@ -123,42 +123,42 @@ Results are reported overall, by category, by script, and **by Hinglish phenomen
 
 ## Results
 
-All numbers are on the 703-example test set [human-verified: pending]; they will be recomputed once the review is final. Task accuracy counts an example as correct only if the action, every tool name and every argument match. v1 is the first release; v3, the current release, adds training data in a real writer's typing style ([details](#v3-training-data-in-a-real-writers-typing-style)).
+All numbers are on the final 703-example test set, after the manual review ([how it was checked](docs/DATASHEET.md)). Task accuracy counts an example as correct only if the action, every tool name and every argument match. v1 is the first release; v3, the current release, adds training data in a real writer's typing style ([details](#v3-training-data-in-a-real-writers-typing-style)).
 
 | Model | Size | Runs on | Task accuracy (95% CI) | Arg F1 | False calls | Latency p50 |
 |---|---|---|---|---|---|---|
-| Qwen3-0.6B, zero-shot | 0.6B | T4 GPU | 13.9 (11.5–16.5) | 27.6 | 75.1 | 0.9 s ᵃ |
-| Qwen3-1.7B, zero-shot | 1.7B | T4 GPU | 29.0 (25.8–32.3) | 50.1 | 57.4 | 1.4 s ᵃ |
-| Qwen3-0.6B + LoRA v1 | 0.6B | T4 GPU | 59.5 (55.8–63.2) | 74.7 | 26.0 | 1.0 s ᵃ |
-| Qwen3-1.7B + LoRA v1 | 1.7B | T4 GPU | 73.7 (70.3–76.8) | 84.4 | 13.6 | 1.3 s ᵃ |
-| Qwen3-1.7B + LoRA v1, 8-bit GGUF (Q8_0) | 1.8 GB file | laptop CPU ᵇ | 73.4 (70.3–76.5) | 84.6 | 10.7 | 9.6 s |
-| Qwen3-1.7B + LoRA v1, 4-bit GGUF (Q4_K_M) | 1.1 GB file | laptop CPU ᵇ | 69.7 (66.1–72.8) | 80.6 | 17.2 | 6.7 s |
-| **Qwen3-0.6B + LoRA v3** | 0.6B | T4 GPU | 68.8 (65.4–72.3) | 80.3 | 8.3 | 1.0 s ᵃ |
-| **Qwen3-1.7B + LoRA v3 (current release)** | 1.7B | T4 GPU | **78.9 (75.8–81.9)** | 88.2 | **3.0** | 1.3 s ᵃ |
-| Gemma 4 26B | 26B | Google API | 80.4 (77.2–83.2) | 92.2 | 7.1 | 15.9 s ᶜ |
+| Qwen3-0.6B, zero-shot | 0.6B | T4 GPU | 13.9 (11.5–16.5) | 27.6 | 75.0 | 0.9 s ᵃ |
+| Qwen3-1.7B, zero-shot | 1.7B | T4 GPU | 29.0 (25.8–32.3) | 50.1 | 57.1 | 1.4 s ᵃ |
+| Qwen3-0.6B + LoRA v1 | 0.6B | T4 GPU | 59.3 (55.5–63.0) | 74.7 | 26.2 | 1.0 s ᵃ |
+| Qwen3-1.7B + LoRA v1 | 1.7B | T4 GPU | 73.5 (70.3–76.7) | 84.3 | 13.7 | 1.3 s ᵃ |
+| Qwen3-1.7B + LoRA v1, 8-bit GGUF (Q8_0) | 1.8 GB file | laptop CPU ᵇ | 73.3 (70.0–76.5) | 84.5 | 10.7 | 9.6 s |
+| Qwen3-1.7B + LoRA v1, 4-bit GGUF (Q4_K_M) | 1.1 GB file | laptop CPU ᵇ | 69.6 (66.1–72.8) | 80.6 | 17.3 | 6.7 s |
+| **Qwen3-0.6B + LoRA v3** | 0.6B | T4 GPU | 68.7 (65.3–72.1) | 80.2 | 8.3 | 1.0 s ᵃ |
+| **Qwen3-1.7B + LoRA v3 (current release)** | 1.7B | T4 GPU | **78.8 (75.7–81.7)** | 88.2 | **3.0** | 1.3 s ᵃ |
+| Gemma 4 26B | 26B | Google API | 80.2 (77.1–83.2) | 92.1 | 7.1 | 15.9 s ᶜ |
 
 ᵃ Batched inference (8 per batch), time per example. ᵇ Intel i7-1065G7 (4 cores, 2019), llama.cpp, one request at a time. ᶜ Free tier, including network and queueing.
 False calls: share of examples that should get a clarifying question or a plain reply where the model called a tool anyway.
 
-**On a laptop CPU** (measured on v1), the 8-bit file keeps full accuracy (73.4 vs 73.7) and answers in 9.6 s at the median.
-- **4-bit:** about 30% faster (6.7 s median, 10.7 s at the 90th percentile), but costs 4 points (69.7). Most of the changes are small: an optional argument dropped, a time off by 30 minutes.
+**On a laptop CPU** (measured on v1), the 8-bit file keeps full accuracy (73.3 vs 73.5) and answers in 9.6 s at the median.
+- **4-bit:** about 30% faster (6.7 s median, 10.8 s at the 90th percentile), but costs 4 points (69.6). Most of the changes are small: an optional argument dropped, a time off by 30 minutes.
 - **Where the time goes (4-bit):** about 2 s is reading the request-specific end of the prompt, because llama.cpp caches the shared instructions and tool list. The other ~5 s is writing about 45 output tokens at ~10 tokens/s.
 - **Which to use:** 8-bit when accuracy matters, 4-bit on low-memory devices.
 
-On the 229 examples that every model, including the earlier llama.cpp baselines, answered (fine-tunes: v1):
+On the 228 examples that every model, including the earlier llama.cpp baselines, answered (fine-tunes: v1):
 
 | Model | Task accuracy (95% CI) |
 |---|---|
-| Qwen3-0.6B zero-shot (llama.cpp, Q8) | 15.7 (11.3–20.5) |
-| Qwen3-1.7B zero-shot (llama.cpp, Q8) | 31.9 (25.8–38.0) |
-| Qwen3-0.6B + LoRA | 65.9 (59.4–72.0) |
-| gpt-oss-20b (Groq) | 69.0 (62.9–74.7) |
-| **Qwen3-1.7B + LoRA** | **77.7 (72.0–83.4)** |
-| Gemma 4 26B (Google API) | 80.3 (75.1–85.6) |
+| Qwen3-0.6B zero-shot (llama.cpp, Q8) | 15.8 (11.4–20.6) |
+| Qwen3-1.7B zero-shot (llama.cpp, Q8) | 32.0 (26.3–38.2) |
+| Qwen3-0.6B + LoRA | 65.8 (59.7–71.9) |
+| gpt-oss-20b (Groq) | 68.9 (62.7–74.6) |
+| **Qwen3-1.7B + LoRA** | **77.6 (72.4–82.9)** |
+| Gemma 4 26B (Google API) | 80.3 (75.0–85.5) |
 
 Gemma 4 and gpt-oss are siblings of two of the verifier models, so their scores may be optimistic (see [Limitations](#limitations)).
 
-**What fine-tuning fixed, and what it did not** (measured on v1). Fine-tuning taught the output format and tool choice: 100% of outputs parse, the right tools are picked 95% of the time, and no tool is ever invented. What remains hard is resolving spoken dates and times. Of the 1.7B model's 185 errors, 69 are wrong only in a date or time argument.
+**What fine-tuning fixed, and what it did not** (measured on v1). Fine-tuning taught the output format and tool choice: 100% of outputs parse, the right tools are picked 95% of the time, and no tool is ever invented. What remains hard is resolving spoken dates and times. Of the 1.7B model's 186 errors, 69 are wrong only in a date or time argument.
 
 | Phenomenon | n | 0.6B zero-shot | 0.6B + LoRA | 1.7B + LoRA | Gemma 4 26B |
 |---|---|---|---|---|---|
@@ -170,7 +170,7 @@ Gemma 4 and gpt-oss are siblings of two of the verifier models, so their scores 
 | implicit city (the user's own) | 36 | 0.0 | 52.8 | 69.4 | 52.8 |
 | colloquial city name (*Bombay*, *Dilli*) | 11 | 9.1 | 36.4 | 54.5 | 72.7 |
 
-By task type, the 1.7B model is strongest on single calls (74.8%), declining out-of-scope requests (92.3%) and multi-turn clarification (72.2%), and weakest on parallel calls (55.2%). By script: Latin-script Hinglish 76.7%, English 73.2%, Devanagari 63.7%.
+By task type, the 1.7B model is strongest on single calls (74.6%), declining out-of-scope requests (92.3%) and multi-turn clarification (72.2%), and weakest on parallel calls (55.2%). By script: Latin-script Hinglish 76.6%, Devanagari 63.7%, and 61.1% on the 36 messages written mostly in English.
 
 **Robustness to chat-style spelling** (*nhi*, *kro*, *plz*). On the 317 test messages that the noise injector changed, accuracy drops by 2.2 points for the 1.7B model (77.6 → 75.4) and 3.5 points for the 0.6B model (59.3 → 55.8).
 
@@ -200,11 +200,11 @@ Everything else is identical: the same 2,803 training examples and the same test
 | Model | Prompt v1 | Prompt v2 | Change |
 |---|---|---|---|
 | **Qwen3-1.7B + LoRA, 155 date/time examples** | 40.0 | **58.7** | **+18.7** (McNemar p < 0.0001) |
-| Qwen3-1.7B + LoRA, the other 548 examples | 83.2 | 81.0 | −2.2 (p = 0.10, not significant) |
-| Qwen3-1.7B + LoRA, all 703 | 73.7 | 76.1 | +2.4 (p = 0.09) |
-| Qwen3-0.6B + LoRA, all 703 | 59.5 | 60.6 | +1.1 |
+| Qwen3-1.7B + LoRA, the other 548 examples | 83.0 | 80.8 | −2.2 (p = 0.10, not significant) |
+| Qwen3-1.7B + LoRA, all 703 | 73.5 | 76.0 | +2.5 (p = 0.09) |
+| Qwen3-0.6B + LoRA, all 703 | 59.3 | 60.5 | +1.2 |
 | Qwen3-1.7B zero-shot, all 703 | 29.0 | 27.7 | −1.3 |
-| Gemma 4 26B, the 696 examples it answered with both prompts | 80.2 | 80.8 | +0.6 |
+| Gemma 4 26B, the 695 examples it answered with both prompts | 80.1 | 80.7 | +0.6 |
 
 | Phenomenon (1.7B + LoRA) | n | Prompt v1 | Prompt v2 |
 |---|---|---|---|
@@ -216,7 +216,7 @@ Everything else is identical: the same 2,803 training examples and the same test
 
 **Findings:**
 - **The small model's date errors are mostly arithmetic.** With the calendar in front of it, the fine-tuned 1.7B model fixes 35 date and time examples and breaks 6. Weekday references and spoken times more than double. Spoken amounts do not improve, so that rule alone is not enough.
-- **Context alone does not help.** The untrained base model does not use the calendar (29.0 → 27.7). Gemma 4 26B barely needs it (80.2 → 80.8), because it already does the arithmetic. The gain needs both the context and fine-tuning.
+- **Context alone does not help.** The untrained base model does not use the calendar (29.0 → 27.7). Gemma 4 26B barely needs it (80.1 → 80.7), because it already does the arithmetic. The gain needs both the context and fine-tuning.
 - **Unchanged elsewhere:** robustness to noisy spelling (−1.6 points with v2, −2.2 with v1) and Hinglish-FC, whose arguments keep the user's words (53.9 vs 54.4).
 
 v1 stays the default prompt, so every number above it in this README is reproducible.
@@ -241,7 +241,7 @@ They are much harder than the synthetic test: misspellings and autocorrect, seve
 
 - **v3 is the best model on real messages**, ahead of the 26B hosted model (52.8 vs 48.6, not significant at n = 72), and clearly ahead of v1: it fixes 11 messages and breaks 2 (exact McNemar p = 0.02).
 - **The gain is largest for the writer who was not imitated**: 6 fixed, none broken (p = 0.03). Copying one person's typing habits taught something general about phone-typed requests, rather than one person's quirks.
-- **Real text punishes compression and size.** 4-bit costs 8 points here (1 point on the synthetic test), and the 0.6B model, at 68.8 on the synthetic test, falls to 30.6. The 8-bit 1.7B is the model to ship.
+- **Real text punishes compression and size.** 4-bit costs 8 points here (1 point on the synthetic test), and the 0.6B model, at 68.7 on the synthetic test, falls to 30.6. The 8-bit 1.7B is the model to ship.
 - **The calendar prompt (v2) did not transfer** to real messages (37.5), unlike on the synthetic date questions.
 - **Remaining errors:** wrong argument values (13 of 34), asking when everything needed was given (9), and guessing a missing detail instead of asking (4, down from 9 for v1).
 
@@ -255,14 +255,14 @@ v1's mistakes on real messages came from typos and autocorrect, and from guessin
 
 | Qwen3-1.7B + LoRA | v1 | v3 | |
 |---|---|---|---|
-| Benchmark test set (703) | 73.7 | **78.9** | +64 fixed / −27 broken, p = 0.0001 |
-| Follow-up questions (`clarify`, 78) | 71.8 | **91.0** | p = 0.0003 |
+| Benchmark test set (703) | 73.5 | **78.8** | +64 fixed / −27 broken, p = 0.0001 |
+| Follow-up questions (`clarify`, 77) | 71.4 | **90.9** | p = 0.0003 |
 | False calls | 13.6% | **3.0%** | |
 | Messages with typos (317) | 75.4 | **82.0** | |
 | Hinglish-FC (674), asks a follow-up when needed | 54.4, 8/53 | 56.7, **19/53** | |
 | Real users (72) | 40.3 | **52.8** | p = 0.02 |
 
-The 0.6B model gains even more on the test set (59.5 → 68.8, p < 0.0001), but not on real messages (above). Halfway through training, the 1.7B model over-corrected and asked follow-up questions even when nothing was missing; by the end of training this had settled.
+The 0.6B model gains even more on the test set (59.3 → 68.7, p < 0.0001), but not on real messages (above). Halfway through training, the 1.7B model over-corrected and asked follow-up questions even when nothing was missing; by the end of training this had settled.
 
 v3 replaced v1 only after passing the [release gate](#operations): better overall, and no significant drop in any category or script ([record](reports/releases/qwen3-1.7b-v3.json)).
 
@@ -272,14 +272,14 @@ v3 replaced v1 only after passing the [release gate](#operations): better overal
 - The real-user set is small: 72 messages from two writers in one city. Only large differences are significant, and other regions and age groups may type differently.
 - Every example passed a round-trip check by one of the verifier models (Gemma 4 31B, gpt-oss-120b, Qwen3.8-27B), so those models are flagged as optimistic in the results. Test candidates that all verifiers rejected were still hand-reviewed, which reduces this bias.
 - Short cab requests with no other detail (*Book an auto to the railway station*) get a needless follow-up question at every time of day tried, although v3 gets 79% of the test set's cab requests right. This was found while choosing the demo's examples (`scripts/demo_examples.py`).
-- One annotator reviewed the test set [human-verified: pending]. Examples the primary verifier confirmed and that fell outside the random audit rely on that verification; the audit measures its error rate [audit error rate: pending].
+- One annotator reviewed the test set. The 558 examples that the primary verifier confirmed and that fell outside the random audit were not checked by hand. In the audit, 2 of 62 such examples were wrong (3.2%, 95% CI 0.4–11.2%), so roughly 18 of those 558 may still be wrong.
 
 More detail is in the [datasheet](docs/DATASHEET.md).
 
 ## Related work
 
 - **Tool-calling benchmarks.** [BFCL](https://gorilla.cs.berkeley.edu/leaderboard.html) set the standard categories (simple, parallel, relevance, irrelevance) that this benchmark follows. [BFCL-Hi](https://arxiv.org/abs/2508.19831) and [MLCL](https://arxiv.org/abs/2601.05366) translate BFCL queries into Hindi and other languages. Both use formal, translated Hindi with generic tools. This benchmark targets what Indian users actually type: romanized, code-mixed Hinglish, India-specific services (UPI, PNR, 3AC), and spoken forms of dates, times and amounts.
-- **Hinglish tool calling.** The closest work is [Hinglish-FC](https://huggingface.co/datasets/MukulVashistha/hinglish-fc-test) (Vashistha, 2026). It is a 674-turn test set: 300 human-written turns converted from [Hinglish-TOP](https://github.com/google-research-datasets/Hinglish-TOP-Dataset), plus template and AI-drafted business turns. It comes with a QLoRA-tuned Qwen3-1.7B. Its Hinglish-TOP arguments keep the user's exact words, it has 8 Devanagari turns, and its model rarely declines unsupported requests that resemble an offered tool (4/21). This benchmark complements it. Here relative dates, spoken times and amounts must be resolved to absolute values. Devanagari and Indian English each make up about a fifth of the data. Multi-turn clarification, parallel calls and near-miss requests to decline are included, and every result is sliced by Hinglish phenomenon.
+- **Hinglish tool calling.** The closest work is [Hinglish-FC](https://huggingface.co/datasets/MukulVashistha/hinglish-fc-test) (Vashistha, 2026). It is a 674-turn test set: 300 human-written turns converted from [Hinglish-TOP](https://github.com/google-research-datasets/Hinglish-TOP-Dataset), plus template and AI-drafted business turns. It comes with a QLoRA-tuned Qwen3-1.7B. Its Hinglish-TOP arguments keep the user's exact words, it has 8 Devanagari turns, and its model rarely declines unsupported requests that resemble an offered tool (4/21). This benchmark complements it. Here relative dates, spoken times and amounts must be resolved to absolute values. About a sixth of the test set is in Devanagari (124 of 703). Multi-turn clarification, parallel calls and near-miss requests to decline are included, and every result is sliced by Hinglish phenomenon.
 - **Code-mixing and LLMs.** [CodeMixBench](https://arxiv.org/abs/2505.05063) finds that Hinglish prompts lower accuracy, most sharply for small models. [COMI-LINGUA](https://arxiv.org/abs/2503.21670) provides human-annotated Hinglish data for classic NLP tasks, and [Indi-RomCoM](https://arxiv.org/abs/2606.30790) tests instruction following in romanized Indic-English. None of them covers structured actions.
 - **Small models for function calling.** [TinyAgent](https://arxiv.org/abs/2409.00608) and Google's [FunctionGemma](https://blog.google/technology/developers/functiongemma/) show that small fine-tuned models can handle tool calls on-device. [TinyLLM](https://arxiv.org/abs/2511.22138) finds 1–3B models clearly ahead of sub-1B ones. This project tests whether that holds for code-mixed input, at 0.6B and 1.7B parameters.
 - **Spoken requests.** NPCI's [Hello! UPI](https://npci.org.in/what-we-do/hello-upi/product-overview) lets people make UPI payments by talking, in Hindi or English, and [VoiceAgentBench](https://arxiv.org/abs/2510.07978) tests spoken tool use in Hindi and other Indian languages. This project works on typed text; spoken requests are on the roadmap.
@@ -312,7 +312,9 @@ htb verify --examples data/generated.jsonl --out data/verified.jsonl \
 
 Every stage is resumable. Rerunning a command skips examples it has already processed, and a provider's daily quota stops a run cleanly. On free tiers, the data is built over several days.
 
-**Test set [human-verified: pending].** Candidates come from separate scenario seeds. Some candidates the primary verifier did not confirm: only a fallback agreed, no verifier agreed, or the script label was corrected. All of those are checked by hand, plus a blind random 10% audit of the ones it did confirm. Checking happens in an offline review page (keyboard-driven: accept, reject, or edit the label). The audit gives the error rate of the examples accepted without review [audit error rate: pending].
+**Test set.** Candidates come from separate scenario seeds. Some candidates the primary verifier did not confirm: only a fallback agreed, no verifier agreed, or the script label was corrected. All of those are checked by hand, plus a blind random 10% audit of the ones it did confirm. Checking happens in an offline review page (keyboard-driven: accept, reject, or edit the label). Of the 158 candidates checked, 13 were rejected and 1 label was corrected. The rejected ones had two reasonable readings, contradicted the labelling rules used elsewhere (a flight *booking* treated as a search), labelled a weather question as out of scope, or read like no real message. The audit gives the error rate of the examples accepted without review: 2 of 62 (3.2%, 95% CI 0.4–11.2%).
+
+Script tags are then re-derived from the text (`python scripts/retag_script.py data/test.jsonl --write`). Asked for "mostly Indian English", the teacher model often wrote Hindi-grammar Hinglish instead (*Bhai mujhe October ke transactions check karne hai*), so 114 of the 150 examples tagged English are tagged as romanized Hinglish. The final mix is 543 romanized Hinglish, 124 Devanagari and 36 mostly-English examples.
 
 ```bash
 htb review --examples data/test_pool*/verified.jsonl data/test_pool*/rejects_verify.jsonl \
@@ -422,10 +424,10 @@ The registry today (`python scripts/register_model.py --table`; task accuracy, r
 
 | Model | Prompt | Training rows | Test (703) | Typo copies (317) | Real users (72) | Release gate |
 |---|---|---|---|---|---|---|
-| qwen3-1.7b-v1 | v1 | 2,803 | 73.7 | 75.4 | 40.3 | (first release) |
-| qwen3-1.7b-v2 | v2 | 2,803 | 76.1 | 77.3 | 37.5 | pass vs v1; not promoted (lower on real users, superseded by v3) |
-| qwen3-0.6b-v3 | v1 | 4,214 | 68.8 | 69.1 | 30.6 | (small variant) |
-| **qwen3-1.7b-v3** | v1 | 4,214 | **78.9** | **82.0** | **52.8** | **pass** vs v1 |
+| qwen3-1.7b-v1 | v1 | 2,803 | 73.5 | 75.4 | 40.3 | (first release) |
+| qwen3-1.7b-v2 | v2 | 2,803 | 76.0 | 77.3 | 37.5 | pass vs v1; not promoted (lower on real users, superseded by v3) |
+| qwen3-0.6b-v3 | v1 | 4,214 | 68.7 | 69.1 | 30.6 | (small variant) |
+| **qwen3-1.7b-v3** | v1 | 4,214 | **78.8** | **82.0** | **52.8** | **pass** vs v1 |
 
 ## Repository layout
 
@@ -479,7 +481,8 @@ tests/            unit and pipeline tests
 - [x] LoRA fine-tuning of 0.6B and 1.7B models; robustness to noisy spelling; Hinglish-FC transfer
 - [x] 4-bit quantization and CPU latency benchmark
 - [x] FastAPI service, demo page, MCP server
-- [ ] Test set review [human-verified: pending]; publish the dataset with a datasheet
+- [x] Test set review: 158 candidates checked by hand, 13 rejected, 1 relabelled; audit error rate 3.2%
+- [ ] Publish the dataset with a datasheet
 - [x] Date-resolution study: a two-week calendar in the prompt lifts date/time accuracy from 40.0 to 58.7 (prompt v2)
 - [x] Real-user test set: 72 requests typed by two volunteers (spoken requests in progress)
 - [x] v3: training data in a real writer's typing style, phone-style noise (+12.5 points on real users)
