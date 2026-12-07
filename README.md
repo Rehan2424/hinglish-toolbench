@@ -241,7 +241,7 @@ They are much harder than the synthetic test: misspellings and autocorrect, seve
 
 - **v3 is the best model on real messages**, ahead of the 26B hosted model (52.8 vs 48.6, not significant at n = 72), and clearly ahead of v1: it fixes 11 messages and breaks 2 (exact McNemar p = 0.02).
 - **The gain is largest for the writer who was not imitated**: 6 fixed, none broken (p = 0.03). Copying one person's typing habits taught something general about phone-typed requests, rather than one person's quirks.
-- **Real text punishes compression and size.** 4-bit costs 8 points here (1 point on the synthetic test), and the 0.6B model, at 68.7 on the synthetic test, falls to 30.6. The 8-bit 1.7B is the model to ship.
+- **Real text punishes compression and size.** 4-bit costs 8 points here (4 points on the synthetic test), and the 0.6B model, at 68.7 on the synthetic test, falls to 30.6. The 8-bit 1.7B is the model to ship.
 - **The calendar prompt (v2) did not transfer** to real messages (37.5), unlike on the synthetic date questions.
 - **Remaining errors:** wrong argument values (13 of 34), asking when everything needed was given (9), and guessing a missing detail instead of asking (4, down from 9 for v1).
 
